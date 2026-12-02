@@ -26,10 +26,18 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-            <a href="{{ url_for('app_servidor_dados_pdf') }}" title="Exportar Ficha Completa em PDF"
-               class="w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center hover:border-emerald-400 active:scale-95 transition">
-                <i class="ph ph-file-pdf text-base"></i>
-            </a>
+            <button type="button" onclick="abrirCentralNotificacoes()" title="Notificações"
+                    class="relative w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center hover:border-emerald-400 active:scale-95 transition">
+                <i class="ph ph-bell text-base"></i>
+                <span id="badgeBellCount"
+                      class="{% if not notificacoes_nao_lidas %}hidden{% endif %} absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
+                    {{ notificacoes_nao_lidas }}
+                </span>
+            </button>
+            <button type="button" onclick="abrirSheetSeguranca()" title="Digital / FaceID e Alertas Push"
+                    class="w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center hover:border-emerald-400 active:scale-95 transition">
+                <i class="ph ph-fingerprint text-base"></i>
+            </button>
             <a href="{{ url_for('app_servidor_sair') }}" title="Sair do aplicativo"
                class="w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-slate-400 hover:text-rose-600 flex items-center justify-center active:scale-95 transition">
                 <i class="ph ph-sign-out text-base"></i>
@@ -243,6 +251,21 @@
         </section>
         {% endif %}
 
+        <!-- Card Discreto de Ativação: Digital/FaceID + Push (se ainda não ativou ambos) -->
+        {% if (not passkeys_ativos) or (push_subscriptions_qtd == 0) %}
+        <button type="button" onclick="abrirSheetSeguranca()"
+                class="w-full text-left app-card app-card-interactive p-3.5 flex items-center gap-3 anim-fade-up delay-5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-[#0B3D2E] flex items-center justify-center shrink-0">
+                <i class="ph-duotone ph-fingerprint text-lg"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-xs font-bold text-[#0B3D2E]">Ative Digital/FaceID e alertas Push</p>
+                <p class="text-[10.5px] text-slate-400 truncate">Desbloqueie sem senha e receba avisos do RH no celular</p>
+            </div>
+            <i class="ph ph-caret-right text-slate-400 card-arrow shrink-0"></i>
+        </button>
+        {% endif %}
+
         <!-- Banner Discreto de Instalação PWA -->
         <button type="button" id="pwaInstallCard" onclick="acionarInstalacaoPWA()"
                 class="hidden w-full text-left app-card p-3.5 flex items-center gap-3 active:scale-[0.98] transition">
@@ -257,6 +280,112 @@
         </button>
     </main>
 </div>
+
+<!-- ==================== BOTTOM SHEET: CENTRAL DE NOTIFICAÇÕES ==================== -->
+<div id="modalNotificacoes" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl anim-scale-in max-h-[85dvh] flex flex-col safe-bottom">
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-3 sm:hidden"></div>
+        <div class="flex items-center justify-between pb-3 border-b border-[#EEF3F0]">
+            <div>
+                <h3 class="text-sm font-extrabold text-[#0B3D2E]">Notificações</h3>
+                <p class="text-[10.5px] text-slate-400">Avisos do RH, ponto e comunicados</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="marcarTodasNotifsLidas()" class="text-[10.5px] font-bold text-emerald-700 hover:underline">
+                    Marcar lidas
+                </button>
+                <button type="button" onclick="document.getElementById('modalNotificacoes').classList.add('hidden')"
+                        class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                    <i class="ph-bold ph-x text-sm"></i>
+                </button>
+            </div>
+        </div>
+        <div id="listaNotificacoesBody" class="overflow-y-auto divide-y divide-[#EEF3F0] flex-1 my-2">
+            <p class="text-xs text-slate-400 text-center py-6">Carregando...</p>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== BOTTOM SHEET: DIGITAL/FACEID & PUSH ==================== -->
+<div id="modalSegurancaApp" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl anim-scale-in max-h-[88dvh] overflow-y-auto space-y-5 safe-bottom">
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto sm:hidden"></div>
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-700">Recursos Nativos</p>
+                <h3 class="text-base font-extrabold text-[#0B3D2E]">Biometria & Notificações</h3>
+            </div>
+            <button type="button" onclick="document.getElementById('modalSegurancaApp').classList.add('hidden')"
+                    class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                <i class="ph-bold ph-x text-sm"></i>
+            </button>
+        </div>
+
+        <div id="segurancaFeedback" class="hidden rounded-xl p-3 text-xs font-semibold border"></div>
+
+        <!-- Bloco 1: Notificações Push no Celular -->
+        <div class="p-4 rounded-2xl bg-[#F7F9F8] border border-[#E5ECE8] space-y-3">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center shrink-0">
+                        <i class="ph-duotone ph-bell-ringing text-lg"></i>
+                    </span>
+                    <div>
+                        <p class="text-xs font-extrabold text-[#0B3D2E]">Notificações Push no Celular</p>
+                        <p id="lblStatusPush" class="text-[10.5px] text-slate-500 mt-0.5">Receba alertas quando o RH aprovar pedidos ou publicar avisos</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btnAtivarPush" onclick="handleAtivarPush()"
+                        class="flex-1 py-2.5 rounded-xl bg-[#0B3D2E] text-white text-xs font-bold active:scale-95 transition">
+                    Ativar Notificações Push
+                </button>
+                <button type="button" id="btnDesativarPush" onclick="handleDesativarPush()"
+                        class="hidden px-3.5 py-2.5 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-bold active:scale-95 transition">
+                    Desativar
+                </button>
+            </div>
+        </div>
+
+        <!-- Bloco 2: Acesso Rápido por Digital / FaceID (Passkey) -->
+        <div class="p-4 rounded-2xl bg-[#F7F9F8] border border-[#E5ECE8] space-y-3">
+            <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center shrink-0">
+                    <i class="ph-duotone ph-fingerprint text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-xs font-extrabold text-[#0B3D2E]">Acesso por Digital / FaceID</p>
+                    <p class="text-[10.5px] text-slate-500 mt-0.5">Entre no SERVIDOR 360 com 1 toque sem digitar senha</p>
+                </div>
+            </div>
+
+            <button type="button" id="btnCadastrarPasskey" onclick="handleCadastrarPasskey()"
+                    class="w-full py-2.5 rounded-xl bg-[#0B3D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <i class="ph-bold ph-fingerprint text-[#FACC15] text-sm"></i>
+                <span>Ativar Digital / FaceID neste aparelho</span>
+            </button>
+
+            {% if passkeys_ativos %}
+            <div class="pt-2 border-t border-[#E5ECE8] space-y-2">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Dispositivos autorizados</p>
+                {% for pk in passkeys_ativos %}
+                <div id="pkRow{{ pk.id }}" class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#E5ECE8] text-[11px]">
+                    <div class="min-w-0">
+                        <p class="font-bold text-[#0B3D2E] truncate">{{ pk.dispositivo or 'Dispositivo Biométrico' }}</p>
+                        <p class="text-[10px] text-slate-400">Ativado em {{ pk.criado_em.strftime('%d/%m/%Y') if pk.criado_em else '' }}</p>
+                    </div>
+                    <button type="button" onclick="handleRemoverPasskey({{ pk.id }})"
+                            class="text-[10.5px] font-bold text-rose-600 hover:underline shrink-0">
+                        Remover
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -264,6 +393,139 @@
     function virarCarteiraDigital() {
         const card = document.getElementById('carteiraFlipCard');
         if (card) card.classList.toggle('is-flipped');
+    }
+
+    function mostrarFeedbackSeg(msg, ok = true) {
+        const el = document.getElementById('segurancaFeedback');
+        el.className = ok
+            ? 'rounded-xl p-3 text-xs font-semibold border bg-emerald-50 text-emerald-900 border-emerald-200'
+            : 'rounded-xl p-3 text-xs font-semibold border bg-rose-50 text-rose-900 border-rose-200';
+        el.textContent = msg;
+        el.classList.remove('hidden');
+    }
+
+    async function abrirSheetSeguranca() {
+        document.getElementById('segurancaFeedback').classList.add('hidden');
+        document.getElementById('modalSegurancaApp').classList.remove('hidden');
+        const st = await Servidor360Native.verificarStatusPushLocal();
+        const btnAtv = document.getElementById('btnAtivarPush');
+        const btnDes = document.getElementById('btnDesativarPush');
+        const lbl = document.getElementById('lblStatusPush');
+        if (st.subscribed) {
+            lbl.textContent = 'Ativo neste aparelho ✓ Você receberá alertas em tempo real.';
+            btnAtv.textContent = 'Revalidar Notificações';
+            btnDes.classList.remove('hidden');
+        } else {
+            btnAtv.textContent = 'Ativar Notificações Push';
+            btnDes.classList.add('hidden');
+        }
+    }
+
+    async function handleAtivarPush() {
+        const btn = document.getElementById('btnAtivarPush');
+        btn.disabled = true;
+        btn.textContent = 'Ativando...';
+        try {
+            const res = await Servidor360Native.ativarPushServidor360();
+            mostrarFeedbackSeg(res.message || 'Notificações Push ativadas!', true);
+            document.getElementById('lblStatusPush').textContent = 'Ativo neste aparelho ✓ Você receberá alertas em tempo real.';
+            document.getElementById('btnDesativarPush').classList.remove('hidden');
+        } catch (err) {
+            mostrarFeedbackSeg(err.message || 'Erro ao ativar notificações.', false);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Ativar Notificações Push';
+        }
+    }
+
+    async function handleDesativarPush() {
+        try {
+            const res = await Servidor360Native.desativarPushServidor360();
+            mostrarFeedbackSeg(res.message || 'Notificações desativadas.', true);
+            document.getElementById('lblStatusPush').textContent = 'Desativado neste aparelho.';
+            document.getElementById('btnDesativarPush').classList.add('hidden');
+        } catch (err) {
+            mostrarFeedbackSeg(err.message || 'Erro ao desativar.', false);
+        }
+    }
+
+    async function handleCadastrarPasskey() {
+        const btn = document.getElementById('btnCadastrarPasskey');
+        btn.disabled = true;
+        try {
+            const res = await Servidor360Native.cadastrarPasskeyServidor360();
+            mostrarFeedbackSeg(res.message || 'Digital / FaceID ativada!', true);
+            setTimeout(() => window.location.reload(), 1100);
+        } catch (err) {
+            mostrarFeedbackSeg(err.message || 'Não foi possível cadastrar a biometria.', false);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function handleRemoverPasskey(id) {
+        if (!confirm('Remover acesso rápido por Digital/FaceID deste dispositivo?')) return;
+        try {
+            await Servidor360Native.removerPasskeyServidor360(id);
+            const row = document.getElementById('pkRow' + id);
+            if (row) row.remove();
+            mostrarFeedbackSeg('Dispositivo removido com sucesso.', true);
+        } catch (err) {
+            mostrarFeedbackSeg(err.message || 'Erro ao remover dispositivo.', false);
+        }
+    }
+
+    async function abrirCentralNotificacoes() {
+        document.getElementById('modalNotificacoes').classList.remove('hidden');
+        const body = document.getElementById('listaNotificacoesBody');
+        body.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Carregando...</p>';
+        try {
+            const resp = await fetch('/app-servidor/api/notificacoes', { cache: 'no-store' });
+            const data = await resp.json();
+            if (!data.success || !data.itens.length) {
+                body.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">Nenhuma notificação até o momento.</p>';
+                return;
+            }
+            body.innerHTML = data.itens.map((n) => `
+                <a href="${n.url}" onclick="marcarUmaNotifLida(${n.id})"
+                   class="block py-3 px-1 hover:bg-slate-50 transition ${n.lida ? 'opacity-70' : ''}">
+                    <div class="flex items-start justify-between gap-2">
+                        <p class="text-xs font-extrabold text-[#0B3D2E] flex items-center gap-1.5">
+                            ${!n.lida ? '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0"></span>' : ''}
+                            <span>${n.titulo}</span>
+                        </p>
+                        <span class="text-[9.5px] text-slate-400 shrink-0">${n.data}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">${n.mensagem}</p>
+                </a>
+            `).join('');
+        } catch (e) {
+            body.innerHTML = '<p class="text-xs text-rose-600 text-center py-6">Erro ao carregar notificações.</p>';
+        }
+    }
+
+    function getCsrfHome() {
+        const m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.getAttribute('content') : '';
+    }
+
+    function marcarUmaNotifLida(id) {
+        fetch('/app-servidor/api/notificacoes/ler', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfHome() },
+            body: JSON.stringify({ id }),
+        }).catch(() => {});
+    }
+
+    async function marcarTodasNotifsLidas() {
+        await fetch('/app-servidor/api/notificacoes/ler', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfHome() },
+            body: JSON.stringify({}),
+        });
+        const b = document.getElementById('badgeBellCount');
+        if (b) b.classList.add('hidden');
+        abrirCentralNotificacoes();
     }
 </script>
 {% endblock %}

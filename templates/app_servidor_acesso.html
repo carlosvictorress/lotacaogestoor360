@@ -79,6 +79,19 @@
                 <i class="ph ph-caret-right text-lg text-slate-400 card-arrow shrink-0"></i>
             </a>
 
+            <!-- Card 3: Entrar com Digital / FaceID (aparece se aparelho suportar WebAuthn) -->
+            <button type="button" id="cardPasskeyAcesso" onclick="entrarRapidoPasskeyAcesso()"
+                    class="hidden w-full text-left app-card app-card-interactive anim-fade-up delay-4 flex items-center gap-4 p-4 sm:p-5 group">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0 group-hover:bg-[#0B3D2E] transition-colors">
+                    <i class="ph-fill ph-fingerprint text-2xl text-[#0B3D2E] group-hover:text-[#FACC15] transition-colors"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h3 class="text-[15px] font-extrabold text-[#0B3D2E] leading-snug">Digital / FaceID</h3>
+                    <p id="lblPasskeyAcesso" class="text-xs text-slate-500 mt-0.5">Desbloquear com a biometria do aparelho</p>
+                </div>
+                <i class="ph ph-caret-right text-lg text-slate-400 card-arrow shrink-0"></i>
+            </button>
+
             <!-- Link discreto de recuperação facial -->
             <div class="text-center pt-1 anim-fade-up delay-4">
                 <a href="{{ url_for('app_servidor_recuperar_senha') }}"
@@ -121,4 +134,24 @@
         </div>
     </footer>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.addEventListener('DOMContentLoaded', () => {
+        if (window.Servidor360Native && Servidor360Native.passkeySuportado()) {
+            const c = document.getElementById('cardPasskeyAcesso');
+            if (c) c.classList.remove('hidden');
+        }
+    });
+    async function entrarRapidoPasskeyAcesso() {
+        const lbl = document.getElementById('lblPasskeyAcesso');
+        try {
+            lbl.textContent = 'Aguardando biometria do aparelho...';
+            await Servidor360Native.entrarComPasskeyServidor360('');
+        } catch (err) {
+            lbl.textContent = err.message || 'Ative primeiro entrando com sua senha.';
+        }
+    }
+</script>
 {% endblock %}

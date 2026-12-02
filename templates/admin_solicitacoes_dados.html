@@ -30,6 +30,13 @@
             </div>
 
             <div class="flex items-center gap-2">
+                {% if has_perm('decide_solicitacoes_dados') %}
+                <button type="button" onclick="document.getElementById('modalComunicadoPush').classList.remove('hidden')"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-extrabold shadow flex items-center gap-1.5 transition">
+                    <i class="ph-bold ph-bell-ringing text-base"></i>
+                    <span>Enviar Comunicado Push</span>
+                </button>
+                {% endif %}
                 <button type="button" onclick="document.getElementById('modalDivulgarApp').classList.remove('hidden')"
                         class="px-3.5 py-2 rounded-xl bg-[#FACC15] hover:bg-yellow-300 text-[#0B3D2E] text-xs font-extrabold shadow flex items-center gap-1.5 transition">
                     <i class="ph-bold ph-qr-code text-base"></i>
@@ -283,6 +290,62 @@
                             class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Cancelar</button>
                     <button type="submit"
                             class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Confirmar Recusa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Enviar Comunicado Push -->
+    <div id="modalComunicadoPush" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div class="bg-gradient-to-r from-[#0B3D2E] to-[#14532D] p-5 text-white flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#FACC15]">Web Push • {{ push_ativos_total or 0 }} celular(es) inscrito(s)</p>
+                    <h3 class="text-base font-extrabold">Enviar Comunicado no App</h3>
+                </div>
+                <button type="button" onclick="document.getElementById('modalComunicadoPush').classList.add('hidden')"
+                        class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+            <form method="POST" action="{{ url_for('admin_app_servidor_enviar_comunicado') }}" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Público-Alvo</label>
+                    <select name="secretaria_id" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none focus:border-emerald-600">
+                        <option value="">Todos os servidores ativos no meu escopo</option>
+                        {% for sec in secretarias_escopo %}
+                        <option value="{{ sec.id }}">{{ sec.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Título da Notificação *</label>
+                    <input type="text" name="titulo" required maxlength="100" placeholder="Ex.: Recadastramento Anual 2026"
+                           class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mensagem *</label>
+                    <textarea name="mensagem" rows="3" required maxlength="500"
+                              placeholder="Digite o comunicado oficial que aparecerá na tela do celular do servidor..."
+                              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none focus:border-emerald-600"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tela aberta ao tocar na notificação</label>
+                    <select name="url_destino" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none">
+                        <option value="/app-servidor/inicio">Início do Aplicativo</option>
+                        <option value="/app-servidor/ponto">Folha de Ponto</option>
+                        <option value="/app-servidor/dados">Minha Documentação</option>
+                        <option value="/app-servidor/contratos">Meus Contratos</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="document.getElementById('modalComunicadoPush').classList.add('hidden')"
+                            class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Cancelar</button>
+                    <button type="submit"
+                            class="px-5 py-2 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-white text-xs font-extrabold flex items-center gap-1.5">
+                        <i class="ph-bold ph-paper-plane-tilt text-[#FACC15]"></i>
+                        <span>Disparar Push</span>
+                    </button>
                 </div>
             </form>
         </div>

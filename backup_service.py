@@ -71,6 +71,10 @@ TABLE_LABELS = {
     "assinatura_documento_arquivo": "Gestoor Sign — PDFs Selados e Evidências",
     "servidor_conta_app": "SERVIDOR 360 — Contas do App do Servidor",
     "solicitacao_alteracao_cadastral": "SERVIDOR 360 — Solicitações de Alteração Cadastral",
+    "servidor_push_subscription": "SERVIDOR 360 — Inscrições Web Push (Celulares)",
+    "notificacao_servidor": "SERVIDOR 360 — Notificações e Comunicados",
+    "servidor_passkey": "SERVIDOR 360 — Credenciais Biométricas (Digital/FaceID)",
+    "pwa_vapid_config": "SERVIDOR 360 — Chaves VAPID Web Push",
     "log_auditoria": "Logs de Auditoria Forense",
 }
 

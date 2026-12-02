@@ -58,6 +58,21 @@
                     <span>Acessar Meus Dados</span>
                     <i class="ph-bold ph-arrow-right text-base text-[#FACC15]"></i>
                 </button>
+
+                <!-- Botão Acesso Rápido Digital / FaceID (WebAuthn Passkey) -->
+                <div id="passkeyLoginWrap" class="hidden pt-1 space-y-2">
+                    <div class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <span class="flex-1 h-px bg-slate-200"></span>
+                        <span>ou</span>
+                        <span class="flex-1 h-px bg-slate-200"></span>
+                    </div>
+                    <button type="button" id="btnPasskeyLogin" onclick="acionarLoginPasskey()"
+                            class="w-full py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#0B3D2E] font-extrabold text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                        <i class="ph-bold ph-fingerprint text-lg text-emerald-700"></i>
+                        <span>Entrar com Digital / FaceID</span>
+                    </button>
+                    <p id="passkeyLoginErro" class="hidden text-[11px] font-semibold text-rose-600 text-center"></p>
+                </div>
             </form>
 
             <!-- Atalhos de ajuda -->
@@ -114,6 +129,29 @@
         } else {
             inp.type = 'password';
             ic.className = 'ph ph-eye text-lg';
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        if (window.Servidor360Native && Servidor360Native.passkeySuportado()) {
+            const w = document.getElementById('passkeyLoginWrap');
+            if (w) w.classList.remove('hidden');
+        }
+    });
+
+    async function acionarLoginPasskey() {
+        const btn = document.getElementById('btnPasskeyLogin');
+        const errEl = document.getElementById('passkeyLoginErro');
+        errEl.classList.add('hidden');
+        btn.disabled = true;
+        try {
+            const cpf = (document.getElementById('cpfLogin').value || '').trim();
+            await Servidor360Native.entrarComPasskeyServidor360(cpf);
+        } catch (err) {
+            errEl.textContent = err.message || 'Falha no acesso por Digital/FaceID.';
+            errEl.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
         }
     }
 </script>

@@ -38,6 +38,7 @@ import sms_service
 import gestoor_sign_pdf
 import gestoor_sign_service
 import app_servidor_service
+import pwa_native_service
 
 load_dotenv()
 
@@ -979,6 +980,80 @@ class SolicitacaoAlteracaoCadastral(db.Model):
         backref=db.backref("solicitacoes_alteracao", lazy=True, cascade="all, delete-orphan"),
     )
     analisado_por = db.relationship("User", foreign_keys=[analisado_por_id])
+
+
+class PwaVapidConfig(db.Model):
+    __tablename__ = "pwa_vapid_config"
+
+    id = db.Column(db.Integer, primary_key=True)
+    public_key = db.Column(db.String(255), nullable=False)
+    private_key_enc = db.Column(db.Text, nullable=False)
+    subject = db.Column(db.String(180), default="mailto:suporte@gestoor360.com.br", nullable=False)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ServidorPushSubscription(db.Model):
+    __tablename__ = "servidor_push_subscription"
+
+    id = db.Column(db.Integer, primary_key=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=False, index=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    endpoint = db.Column(db.Text, unique=True, nullable=False)
+    p256dh = db.Column(db.String(255), nullable=False)
+    auth = db.Column(db.String(255), nullable=False)
+    dispositivo = db.Column(db.String(120), nullable=True)
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ultimo_envio_em = db.Column(db.DateTime, nullable=True)
+
+    funcionario = db.relationship(
+        "Funcionario",
+        backref=db.backref("push_subscriptions", lazy=True, cascade="all, delete-orphan"),
+    )
+
+
+class NotificacaoServidor(db.Model):
+    __tablename__ = "notificacao_servidor"
+
+    id = db.Column(db.Integer, primary_key=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=False, index=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=True, index=True)
+    tipo = db.Column(db.String(40), default="SISTEMA", nullable=False)  # PONTO_JUSTIFICATIVA, ALTERACAO_CADASTRAL, COMUNICADO, SISTEMA
+    titulo = db.Column(db.String(140), nullable=False)
+    mensagem = db.Column(db.Text, nullable=False)
+    url_destino = db.Column(db.String(255), default="/app-servidor/inicio")
+    lida = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    lida_em = db.Column(db.DateTime, nullable=True)
+    criado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    push_enviado = db.Column(db.Boolean, default=False, nullable=False)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    funcionario = db.relationship(
+        "Funcionario",
+        backref=db.backref("notificacoes_app", lazy=True, cascade="all, delete-orphan"),
+    )
+
+
+class ServidorPasskey(db.Model):
+    __tablename__ = "servidor_passkey"
+
+    id = db.Column(db.Integer, primary_key=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=False, index=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    credential_id = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    public_key_b64 = db.Column(db.Text, nullable=False)
+    sign_count = db.Column(db.Integer, default=0, nullable=False)
+    aaguid = db.Column(db.String(64), nullable=True)
+    dispositivo = db.Column(db.String(120), nullable=True)
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ultimo_uso_em = db.Column(db.DateTime, nullable=True)
+
+    funcionario = db.relationship(
+        "Funcionario",
+        backref=db.backref("passkeys_app", lazy=True, cascade="all, delete-orphan"),
+    )
 
 
 def normalizar_numero_eleitoral(val):
@@ -6343,6 +6418,18 @@ def api_atestados_aprovar():
     db.session.add(log)
     db.session.commit()
 
+    try:
+        notificar_servidor_pwa(
+            funcionario_id=just.funcionario_id,
+            titulo="Justificativa Aprovada",
+            mensagem=f"Seu protocolo {just.protocolo} foi aprovado pelo RH ({dias_val} dia(s) abonado(s)).",
+            tipo="PONTO_JUSTIFICATIVA",
+            url_destino="/app-servidor/ponto",
+            criado_por_id=current_user.id,
+        )
+    except Exception:
+        pass
+
     return jsonify({"success": True, "message": "Solicitação Aprovada com Sucesso!"})
 
 
@@ -6381,6 +6468,18 @@ def api_atestados_reprovar():
     )
     db.session.add(log)
     db.session.commit()
+
+    try:
+        notificar_servidor_pwa(
+            funcionario_id=just.funcionario_id,
+            titulo="Justificativa Indeferida pelo RH",
+            mensagem=f"Protocolo {just.protocolo}: {motivo[:140]}",
+            tipo="PONTO_JUSTIFICATIVA",
+            url_destino="/app-servidor/ponto",
+            criado_por_id=current_user.id,
+        )
+    except Exception:
+        pass
 
     return jsonify({"success": True, "message": "Solicitação Indeferida com Sucesso!"})
 
@@ -9022,6 +9121,56 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// ==================== NOTIFICAÇÕES PUSH REAIS (WEB PUSH) ====================
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'SERVIDOR 360',
+    body: 'Você recebeu uma nova atualização do RH.',
+    url: '/app-servidor/inicio',
+    tag: 'servidor360',
+    icon: '/static/pwa/icon-192.png',
+    badge: '/static/pwa/icon-192.png',
+    vibrate: [180, 70, 180]
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = Object.assign(data, parsed || {});
+    } catch (e) {
+      data.body = event.data.text() || data.body;
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: data.icon || '/static/pwa/icon-192.png',
+      badge: data.badge || '/static/pwa/icon-192.png',
+      vibrate: data.vibrate || [180, 70, 180],
+      tag: data.tag || 'servidor360',
+      renotify: true,
+      data: { url: data.url || '/app-servidor/inicio' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/app-servidor/inicio';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes('/app-servidor') && 'focus' in client) {
+          if ('navigate' in client) client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
 """
     resp = Response(sw_code, mimetype="application/javascript")
     resp.headers["Service-Worker-Allowed"] = "/app-servidor/"
@@ -9706,6 +9855,17 @@ def app_servidor_inicio():
     folha_atual = app_servidor_service.montar_folha_ponto_mensal(
         ano_atual, mes_atual, regs_mes, justs_all
     )
+    notificacoes_nao_lidas = NotificacaoServidor.query.filter_by(
+        funcionario_id=func_obj.id, lida=False
+    ).count()
+    passkeys_ativos = (
+        ServidorPasskey.query.filter_by(funcionario_id=func_obj.id, ativo=True)
+        .order_by(ServidorPasskey.criado_em.desc())
+        .all()
+    )
+    push_subscriptions_qtd = ServidorPushSubscription.query.filter_by(
+        funcionario_id=func_obj.id, ativo=True
+    ).count()
 
     return render_template(
         "app_servidor_home.html",
@@ -9726,6 +9886,9 @@ def app_servidor_inicio():
         ultimos_atestados=ultimos_atestados,
         completude=completude,
         folha_atual=folha_atual,
+        notificacoes_nao_lidas=notificacoes_nao_lidas,
+        passkeys_ativos=passkeys_ativos,
+        push_subscriptions_qtd=push_subscriptions_qtd,
         qr_carteira=qr_carteira,
         url_validar=url_validar,
     )
@@ -10365,11 +10528,22 @@ def admin_solicitacoes_dados():
 
     url_app_publico = url_for("app_servidor_acesso", _external=True)
     qr_app_publico = app_servidor_service.gerar_qr_code_data_uri(url_app_publico)
+    secretarias_escopo = security.scope_query(Secretaria.query, Secretaria, current_user).order_by(Secretaria.nome).all()
+    push_ativos_total = (
+        ServidorPushSubscription.query.join(Funcionario, ServidorPushSubscription.funcionario_id == Funcionario.id)
+        .filter(
+            ServidorPushSubscription.ativo.is_(True),
+            Funcionario.id.in_(funcs_escopo.with_entities(Funcionario.id)),
+        )
+        .count()
+    )
 
     return render_template(
         "admin_solicitacoes_dados.html",
         solicitacoes=solicitacoes,
         contas_ativas=contas_ativas,
+        secretarias_escopo=secretarias_escopo,
+        push_ativos_total=push_ativos_total,
         status_filtro=status_filtro,
         busca=busca,
         total_pendentes=total_pendentes,
@@ -10429,6 +10603,17 @@ def admin_solicitacao_dados_decidir(sol_id):
             )
         )
         db.session.commit()
+        try:
+            notificar_servidor_pwa(
+                funcionario_id=func_obj.id,
+                titulo="Alteração Cadastral Aprovada",
+                mensagem=f"Protocolo {sol.protocolo} aprovado pelo RH! Sua ficha já foi atualizada.",
+                tipo="ALTERACAO_CADASTRAL",
+                url_destino="/app-servidor/dados",
+                criado_por_id=current_user.id,
+            )
+        except Exception:
+            pass
         flash(f"Solicitação {sol.protocolo} aprovada e ficha de {func_obj.nome} atualizada!", "success")
 
     elif acao == "RECUSAR":
@@ -10454,6 +10639,17 @@ def admin_solicitacao_dados_decidir(sol_id):
             )
         )
         db.session.commit()
+        try:
+            notificar_servidor_pwa(
+                funcionario_id=func_obj.id,
+                titulo="Alteração Cadastral Recusada",
+                mensagem=f"Protocolo {sol.protocolo}: {motivo_recusa[:140]}",
+                tipo="ALTERACAO_CADASTRAL",
+                url_destino="/app-servidor/solicitacoes",
+                criado_por_id=current_user.id,
+            )
+        except Exception:
+            pass
         flash(f"Solicitação {sol.protocolo} recusada com justificativa registrada.", "warning")
     else:
         flash("Ação inválida.", "error")
@@ -10477,6 +10673,8 @@ def admin_app_servidor_resetar_acesso(func_id):
         conta.facial_verificado = False
         conta.tentativas_falhas = 0
         conta.bloqueado_ate = None
+        # Revoga também passkeys biométricas antigas por segurança
+        ServidorPasskey.query.filter_by(funcionario_id=func_obj.id, ativo=True).update({"ativo": False})
         db.session.add(
             LogAuditoria(
                 usuario_id=current_user.id,
@@ -10500,6 +10698,581 @@ def admin_app_servidor_resetar_acesso(func_id):
         flash("Este servidor ainda não possui conta ativada no SERVIDOR 360.", "warning")
 
     return redirect(request.referrer or url_for("admin_solicitacoes_dados"))
+
+
+# ==============================================================================
+# WEB PUSH (VAPID) + CENTRAL DE NOTIFICAÇÕES + PASSKEY / WEBAUTHN (DIGITAL/FACEID)
+# ==============================================================================
+
+
+def _obter_ou_criar_vapid():
+    """
+    Retorna (public_key_b64url, private_pem, subject).
+    Prioriza variáveis de ambiente VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY; caso não
+    estejam configuradas, gera automaticamente e persiste cifrado em PwaVapidConfig
+    (garantindo persistência no PostgreSQL do Railway entre deploys).
+    """
+    env_pub = (os.getenv("VAPID_PUBLIC_KEY") or "").strip()
+    env_priv = (os.getenv("VAPID_PRIVATE_KEY") or "").strip()
+    env_sub = (os.getenv("VAPID_CLAIMS_SUB") or "mailto:suporte@gestoor360.com.br").strip()
+    if env_pub and env_priv:
+        return env_pub, env_priv.replace("\\n", "\n"), env_sub
+
+    cfg = PwaVapidConfig.query.order_by(PwaVapidConfig.id.asc()).first()
+    if cfg:
+        try:
+            priv_pem = pwa_native_service.descriptografar_segredo(
+                cfg.private_key_enc, app.config["SECRET_KEY"]
+            )
+            return cfg.public_key, priv_pem, cfg.subject or env_sub
+        except Exception:
+            pass
+
+    pub_key, priv_pem = pwa_native_service.gerar_par_chaves_vapid()
+    priv_enc = pwa_native_service.criptografar_segredo(priv_pem, app.config["SECRET_KEY"])
+    if not cfg:
+        cfg = PwaVapidConfig(public_key=pub_key, private_key_enc=priv_enc, subject=env_sub)
+        db.session.add(cfg)
+    else:
+        cfg.public_key = pub_key
+        cfg.private_key_enc = priv_enc
+    db.session.commit()
+    return pub_key, priv_pem, env_sub
+
+
+def _disparar_push_em_lote(notif_id: int, sub_rows: list, titulo: str, mensagem: str, url_destino: str, tag: str, priv_pem: str, subject: str):
+    """Envia Web Push para lista de subscriptions e desativa automaticamente endpoints 404/410."""
+    import threading
+
+    def _worker():
+        with app.app_context():
+            enviou_algum = False
+            expirados = []
+            enviados_ids = []
+            for s in sub_rows:
+                ok, exp, _ = pwa_native_service.enviar_web_push_unico(
+                    endpoint=s["endpoint"],
+                    p256dh=s["p256dh"],
+                    auth=s["auth"],
+                    titulo=titulo,
+                    mensagem=mensagem,
+                    url_destino=url_destino,
+                    tag=tag,
+                    vapid_private_pem=priv_pem,
+                    vapid_subject=subject,
+                )
+                if ok:
+                    enviou_algum = True
+                    enviados_ids.append(s["id"])
+                elif exp:
+                    expirados.append(s["id"])
+            try:
+                agora = datetime.utcnow()
+                if expirados:
+                    ServidorPushSubscription.query.filter(
+                        ServidorPushSubscription.id.in_(expirados)
+                    ).update({"ativo": False}, synchronize_session=False)
+                if enviados_ids:
+                    ServidorPushSubscription.query.filter(
+                        ServidorPushSubscription.id.in_(enviados_ids)
+                    ).update({"ultimo_envio_em": agora}, synchronize_session=False)
+                if enviou_algum and notif_id:
+                    notif = db.session.get(NotificacaoServidor, notif_id)
+                    if notif:
+                        notif.push_enviado = True
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+
+    if app.config.get("TESTING"):
+        return
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def notificar_servidor_pwa(
+    funcionario_id: int,
+    titulo: str,
+    mensagem: str,
+    tipo: str = "SISTEMA",
+    url_destino: str = "/app-servidor/inicio",
+    criado_por_id: int = None,
+):
+    """
+    Grava notificação na Central do App (sininho) e dispara Web Push real para
+    todos os celulares inscritos deste servidor.
+    """
+    func_obj = db.session.get(Funcionario, int(funcionario_id))
+    if not func_obj:
+        return None
+
+    notif = NotificacaoServidor(
+        funcionario_id=func_obj.id,
+        municipio_id=func_obj.municipio_id or (func_obj.secretaria.municipio_id if func_obj.secretaria else None),
+        secretaria_id=func_obj.secretaria_id,
+        tipo=(tipo or "SISTEMA")[:40],
+        titulo=(titulo or "SERVIDOR 360")[:140],
+        mensagem=(mensagem or "")[:1500],
+        url_destino=(url_destino or "/app-servidor/inicio")[:255],
+        criado_por_id=criado_por_id,
+    )
+    db.session.add(notif)
+    db.session.commit()
+
+    subs = ServidorPushSubscription.query.filter_by(
+        funcionario_id=func_obj.id, ativo=True
+    ).all()
+    if subs:
+        _, priv_pem, subject = _obter_ou_criar_vapid()
+        sub_rows = [
+            {"id": s.id, "endpoint": s.endpoint, "p256dh": s.p256dh, "auth": s.auth}
+            for s in subs
+        ]
+        _disparar_push_em_lote(
+            notif_id=notif.id,
+            sub_rows=sub_rows,
+            titulo=notif.titulo,
+            mensagem=notif.mensagem,
+            url_destino=notif.url_destino,
+            tag=f"s360-{tipo.lower()}-{notif.id}",
+            priv_pem=priv_pem,
+            subject=subject,
+        )
+    return notif
+
+
+# --- APIs WEB PUSH & NOTIFICAÇÕES (SERVIDOR AUTENTICADO) ---
+
+
+@app.route("/app-servidor/api/push/public-key")
+def app_servidor_api_push_public_key():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Não autenticado."}), 401
+    pub_key, _, _ = _obter_ou_criar_vapid()
+    return jsonify({"success": True, "public_key": pub_key})
+
+
+@app.route("/app-servidor/api/push/inscrever", methods=["POST"])
+def app_servidor_api_push_inscrever():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Sessão expirada."}), 401
+
+    data = request.get_json(silent=True) or {}
+    sub_obj = data.get("subscription") or data
+    endpoint = (sub_obj.get("endpoint") or "").strip()
+    keys = sub_obj.get("keys") or {}
+    p256dh = (keys.get("p256dh") or "").strip()
+    auth = (keys.get("auth") or "").strip()
+
+    if not endpoint or not p256dh or not auth:
+        return jsonify({"success": False, "message": "Inscrição Web Push inválida."}), 400
+
+    dispositivo = pwa_native_service.detectar_nome_dispositivo(request.headers.get("User-Agent") or "")
+    existing = ServidorPushSubscription.query.filter_by(endpoint=endpoint).first()
+    if existing:
+        existing.funcionario_id = func_obj.id
+        existing.municipio_id = func_obj.municipio_id
+        existing.p256dh = p256dh
+        existing.auth = auth
+        existing.dispositivo = dispositivo
+        existing.ativo = True
+    else:
+        db.session.add(
+            ServidorPushSubscription(
+                funcionario_id=func_obj.id,
+                municipio_id=func_obj.municipio_id,
+                endpoint=endpoint,
+                p256dh=p256dh,
+                auth=auth,
+                dispositivo=dispositivo,
+                ativo=True,
+            )
+        )
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "dispositivo": dispositivo,
+        "message": "Notificações Push ativadas neste aparelho!",
+    })
+
+
+@app.route("/app-servidor/api/push/cancelar", methods=["POST"])
+def app_servidor_api_push_cancelar():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Sessão expirada."}), 401
+
+    data = request.get_json(silent=True) or {}
+    endpoint = (data.get("endpoint") or "").strip()
+    if endpoint:
+        ServidorPushSubscription.query.filter_by(
+            funcionario_id=func_obj.id, endpoint=endpoint
+        ).update({"ativo": False})
+    else:
+        ServidorPushSubscription.query.filter_by(
+            funcionario_id=func_obj.id
+        ).update({"ativo": False})
+    db.session.commit()
+    return jsonify({"success": True, "message": "Notificações desativadas neste aparelho."})
+
+
+@app.route("/app-servidor/api/notificacoes")
+def app_servidor_api_notificacoes():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Não autenticado."}), 401
+
+    lista = (
+        NotificacaoServidor.query.filter_by(funcionario_id=func_obj.id)
+        .order_by(NotificacaoServidor.criado_em.desc())
+        .limit(25)
+        .all()
+    )
+    nao_lidas = sum(1 for n in lista if not n.lida)
+    return jsonify({
+        "success": True,
+        "nao_lidas": nao_lidas,
+        "itens": [
+            {
+                "id": n.id,
+                "tipo": n.tipo,
+                "titulo": n.titulo,
+                "mensagem": n.mensagem,
+                "url": n.url_destino or "/app-servidor/inicio",
+                "lida": bool(n.lida),
+                "data": n.criado_em.strftime("%d/%m/%Y %H:%M") if n.criado_em else "",
+            }
+            for n in lista
+        ],
+    })
+
+
+@app.route("/app-servidor/api/notificacoes/ler", methods=["POST"])
+def app_servidor_api_notificacoes_ler():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Não autenticado."}), 401
+
+    data = request.get_json(silent=True) or {}
+    notif_id = data.get("id")
+    agora = datetime.utcnow()
+    if notif_id:
+        n = NotificacaoServidor.query.filter_by(id=int(notif_id), funcionario_id=func_obj.id).first()
+        if n and not n.lida:
+            n.lida = True
+            n.lida_em = agora
+    else:
+        NotificacaoServidor.query.filter_by(
+            funcionario_id=func_obj.id, lida=False
+        ).update({"lida": True, "lida_em": agora})
+    db.session.commit()
+    return jsonify({"success": True})
+
+
+# --- APIs PASSKEY / WEBAUTHN (DIGITAL / FACEID DO CELULAR) ---
+
+
+@app.route("/app-servidor/api/passkey/registrar/opcoes", methods=["POST"])
+def app_servidor_api_passkey_reg_opcoes():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Sessão expirada."}), 401
+
+    rp_id, _ = pwa_native_service.resolver_rp_e_origin(request)
+    existentes = [
+        p.credential_id
+        for p in ServidorPasskey.query.filter_by(funcionario_id=func_obj.id, ativo=True).all()
+    ]
+    opts, challenge_b64 = pwa_native_service.gerar_opcoes_registro_passkey(
+        funcionario_id=func_obj.id,
+        cpf_formatado=app_servidor_service.formatar_cpf(func_obj.cpf),
+        nome_completo=func_obj.nome,
+        credenciais_existentes_b64=existentes,
+        rp_id=rp_id,
+    )
+    session["passkey_reg_challenge"] = {
+        "challenge": challenge_b64,
+        "funcionario_id": func_obj.id,
+        "exp": datetime.utcnow().timestamp() + 300,
+    }
+    session.modified = True
+    return jsonify({"success": True, "options": opts})
+
+
+@app.route("/app-servidor/api/passkey/registrar/verificar", methods=["POST"])
+def app_servidor_api_passkey_reg_verificar():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Sessão expirada."}), 401
+
+    st = session.pop("passkey_reg_challenge", None) or {}
+    if (
+        not st
+        or int(st.get("funcionario_id") or 0) != func_obj.id
+        or datetime.utcnow().timestamp() > float(st.get("exp") or 0)
+    ):
+        return jsonify({"success": False, "message": "Desafio biométrico expirado. Tente novamente."}), 400
+
+    data = request.get_json(silent=True) or {}
+    credential = data.get("credential") or data
+    rp_id, origin = pwa_native_service.resolver_rp_e_origin(request)
+
+    try:
+        verified = pwa_native_service.verificar_registro_passkey(
+            credential_json=credential,
+            expected_challenge_b64=st["challenge"],
+            rp_id=rp_id,
+            expected_origin=origin,
+        )
+    except Exception as exc:
+        return jsonify({"success": False, "message": f"Falha ao validar biometria do aparelho: {exc}"}), 400
+
+    dispositivo = pwa_native_service.detectar_nome_dispositivo(request.headers.get("User-Agent") or "")
+    pk = ServidorPasskey.query.filter_by(credential_id=verified["credential_id"]).first()
+    if pk:
+        pk.funcionario_id = func_obj.id
+        pk.public_key_b64 = verified["public_key_b64"]
+        pk.sign_count = verified["sign_count"]
+        pk.dispositivo = dispositivo
+        pk.ativo = True
+    else:
+        pk = ServidorPasskey(
+            funcionario_id=func_obj.id,
+            municipio_id=func_obj.municipio_id,
+            credential_id=verified["credential_id"],
+            public_key_b64=verified["public_key_b64"],
+            sign_count=verified["sign_count"],
+            aaguid=verified["aaguid"],
+            dispositivo=dispositivo,
+            ativo=True,
+        )
+        db.session.add(pk)
+    db.session.commit()
+
+    try:
+        db.session.add(
+            LogAuditoria(
+                usuario_id=None,
+                secretaria_id=func_obj.secretaria_id,
+                nivel="INFO",
+                acao="APP_SERVIDOR_PASSKEY_CADASTRADA",
+                alvo=f"Digital/FaceID ativada por {func_obj.nome} ({dispositivo})",
+                tabela_afetada="servidor_passkey",
+                registro_id=pk.id,
+                ip_origem=obter_ip_cliente(),
+                user_agent=(request.headers.get("User-Agent") or "")[:250],
+                rota_acessada=request.path,
+            )
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    return jsonify({
+        "success": True,
+        "id": pk.id,
+        "dispositivo": dispositivo,
+        "message": f"Acesso rápido por Digital / FaceID ativado ({dispositivo})!",
+    })
+
+
+@app.route("/app-servidor/api/passkey/remover/<int:pk_id>", methods=["POST"])
+def app_servidor_api_passkey_remover(pk_id):
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return jsonify({"success": False, "message": "Sessão expirada."}), 401
+
+    pk = ServidorPasskey.query.filter_by(id=pk_id, funcionario_id=func_obj.id).first()
+    if not pk:
+        return jsonify({"success": False, "message": "Credencial não encontrada."}), 404
+    pk.ativo = False
+    db.session.commit()
+    return jsonify({"success": True, "message": "Acesso biométrico removido deste dispositivo."})
+
+
+@app.route("/app-servidor/api/passkey/login/opcoes", methods=["POST"])
+def app_servidor_api_passkey_login_opcoes():
+    client_ip = obter_ip_cliente()
+    limited, retry_after = security.login_rate_limiter.is_limited(
+        f"app_srv_pk:{client_ip}", max_attempts=20, window_seconds=300
+    )
+    if limited:
+        return jsonify({"success": False, "message": f"Muitas tentativas. Aguarde {retry_after}s."}), 429
+
+    data = request.get_json(silent=True) or {}
+    cpf_raw = (data.get("cpf") or "").strip()
+    cred_ids = []
+
+    if cpf_raw:
+        func_found = _buscar_funcionario_por_cpf(cpf_raw)
+        if not func_found or not func_found.ativo or not func_found.validado:
+            return jsonify({"success": False, "message": "Cadastro não encontrado ou pendente de validação."}), 400
+        pks = ServidorPasskey.query.filter_by(funcionario_id=func_found.id, ativo=True).all()
+        if not pks:
+            return jsonify({
+                "success": False,
+                "message": "Nenhuma Digital/FaceID cadastrada para este CPF ainda. Entre com sua senha uma vez e ative na tela inicial.",
+            }), 400
+        cred_ids = [p.credential_id for p in pks]
+
+    rp_id, _ = pwa_native_service.resolver_rp_e_origin(request)
+    opts, challenge_b64 = pwa_native_service.gerar_opcoes_login_passkey(
+        credenciais_permitidas_b64=cred_ids,
+        rp_id=rp_id,
+    )
+    session["passkey_login_challenge"] = {
+        "challenge": challenge_b64,
+        "exp": datetime.utcnow().timestamp() + 300,
+    }
+    session.modified = True
+    return jsonify({"success": True, "options": opts})
+
+
+@app.route("/app-servidor/api/passkey/login/verificar", methods=["POST"])
+def app_servidor_api_passkey_login_verificar():
+    client_ip = obter_ip_cliente()
+    rate_key = f"app_srv_pk:{client_ip}"
+    st = session.pop("passkey_login_challenge", None) or {}
+    if not st or datetime.utcnow().timestamp() > float(st.get("exp") or 0):
+        return jsonify({"success": False, "message": "Desafio biométrico expirado. Tente novamente."}), 400
+
+    data = request.get_json(silent=True) or {}
+    credential = data.get("credential") or data
+    cred_id = (credential.get("id") or credential.get("rawId") or "").strip()
+    if not cred_id:
+        security.login_rate_limiter.register_failure(rate_key)
+        return jsonify({"success": False, "message": "Credencial biométrica ausente."}), 400
+
+    pk = ServidorPasskey.query.filter_by(credential_id=cred_id, ativo=True).first()
+    if not pk:
+        security.login_rate_limiter.register_failure(rate_key)
+        return jsonify({"success": False, "message": "Esta Digital/FaceID não está vinculada a uma conta ativa."}), 401
+
+    func_obj = db.session.get(Funcionario, pk.funcionario_id)
+    conta = ServidorContaApp.query.filter_by(funcionario_id=pk.funcionario_id).first() if func_obj else None
+    if (
+        not func_obj
+        or not func_obj.ativo
+        or not func_obj.validado
+        or not conta
+        or not conta.ativo
+        or not conta.primeiro_acesso_concluido
+    ):
+        return jsonify({"success": False, "message": "Conta indisponível para acesso biométrico."}), 403
+
+    rp_id, origin = pwa_native_service.resolver_rp_e_origin(request)
+    try:
+        new_sign_count = pwa_native_service.verificar_login_passkey(
+            credential_json=credential,
+            expected_challenge_b64=st["challenge"],
+            rp_id=rp_id,
+            expected_origin=origin,
+            public_key_b64=pk.public_key_b64,
+            current_sign_count=pk.sign_count,
+        )
+    except Exception as exc:
+        security.login_rate_limiter.register_failure(rate_key)
+        return jsonify({"success": False, "message": f"Autenticação biométrica inválida: {exc}"}), 401
+
+    agora = datetime.utcnow()
+    pk.sign_count = new_sign_count
+    pk.ultimo_uso_em = agora
+    conta.tentativas_falhas = 0
+    conta.bloqueado_ate = None
+    conta.ultimo_login_em = agora
+    conta.ultimo_login_ip = client_ip
+    conta.ultimo_user_agent = (request.headers.get("User-Agent") or "")[:250]
+    db.session.commit()
+    security.login_rate_limiter.reset(rate_key)
+
+    session["app_servidor_id"] = func_obj.id
+    session["servidor_id"] = func_obj.id
+    session["servidor_nome"] = func_obj.nome
+    session["servidor_cpf"] = func_obj.cpf
+    session.permanent = True
+
+    return jsonify({
+        "success": True,
+        "redirect": url_for("app_servidor_inicio"),
+    })
+
+
+# --- ENVIO DE COMUNICADO PUSH PELO PAINEL DO RH / GESTÃO ---
+
+
+@app.route("/admin/app-servidor/enviar-comunicado", methods=["POST"])
+@login_required
+@security.require_permission("decide_solicitacoes_dados")
+def admin_app_servidor_enviar_comunicado():
+    titulo = (request.form.get("titulo") or "").strip()
+    mensagem = (request.form.get("mensagem") or "").strip()
+    destino_sec_id = (request.form.get("secretaria_id") or "").strip()
+    url_destino = (request.form.get("url_destino") or "/app-servidor/inicio").strip()
+    if not url_destino.startswith("/app-servidor"):
+        url_destino = "/app-servidor/inicio"
+
+    if not titulo or not mensagem:
+        flash("Informe o título e a mensagem do comunicado.", "error")
+        return redirect(url_for("admin_solicitacoes_dados"))
+
+    funcs_q = security.scope_query(
+        Funcionario.query.filter_by(ativo=True, validado=True), Funcionario, current_user
+    )
+    if destino_sec_id.isdigit():
+        sec_int = int(destino_sec_id)
+        if security.has_global_scope(current_user) or getattr(current_user, "secretaria_id", None) == sec_int:
+            funcs_q = funcs_q.filter(Funcionario.secretaria_id == sec_int)
+
+    # Envia para servidores com conta ativada no SERVIDOR 360 dentro do escopo
+    contas = (
+        ServidorContaApp.query.filter(
+            ServidorContaApp.ativo.is_(True),
+            ServidorContaApp.primeiro_acesso_concluido.is_(True),
+            ServidorContaApp.funcionario_id.in_(funcs_q.with_entities(Funcionario.id)),
+        ).all()
+    )
+
+    if not contas:
+        flash("Nenhum servidor com conta ativa no SERVIDOR 360 encontrado para este público.", "warning")
+        return redirect(url_for("admin_solicitacoes_dados"))
+
+    total_enviados = 0
+    for c in contas:
+        notificar_servidor_pwa(
+            funcionario_id=c.funcionario_id,
+            titulo=titulo,
+            mensagem=mensagem,
+            tipo="COMUNICADO",
+            url_destino=url_destino,
+            criado_por_id=current_user.id,
+        )
+        total_enviados += 1
+
+    try:
+        db.session.add(
+            LogAuditoria(
+                usuario_id=current_user.id,
+                secretaria_id=getattr(current_user, "secretaria_id", None),
+                nivel="INFO",
+                acao="APP_SERVIDOR_COMUNICADO_PUSH",
+                alvo=f"Comunicado '{titulo[:80]}' enviado para {total_enviados} servidor(es) no SERVIDOR 360",
+                tabela_afetada="notificacao_servidor",
+                ip_origem=obter_ip_cliente(),
+                user_agent=(request.headers.get("User-Agent") or "")[:250],
+                rota_acessada=request.path,
+            )
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    flash(
+        f"Comunicado enviado para {total_enviados} servidor(es) no SERVIDOR 360 (sininho + notificação Push no celular)!",
+        "success",
+    )
+    return redirect(url_for("admin_solicitacoes_dados"))
 
 
 # === APENAS UM BLOCO DE EXECUÇÃO NO FINAL DO ARQUIVO ===
