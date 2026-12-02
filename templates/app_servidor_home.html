@@ -3,19 +3,19 @@
 
 {% block body %}
 <div class="flex-1 pb-28">
-    <!-- Barra Superior Delicada e Minimalista -->
+    <!-- Cabeçalho Ultra-Clean -->
     <header class="px-5 pt-5 pb-3 safe-top flex items-center justify-between anim-fade-up">
         <div class="flex items-center gap-3 min-w-0">
             <div class="relative shrink-0">
                 {% if foto_uri %}
                 <img src="{{ foto_uri }}" alt="{{ funcionario.nome }}"
-                     class="w-11 h-11 rounded-full object-cover ring-2 ring-[#0B3D2E]/15 shadow-sm">
+                     class="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm">
                 {% else %}
-                <div class="w-11 h-11 rounded-full bg-[#0B3D2E] text-white font-bold text-sm flex items-center justify-center">
+                <div class="w-10 h-10 rounded-full bg-[#0B3D2E] text-white font-bold text-sm flex items-center justify-center">
                     {{ (funcionario.nome or 'S')[0] }}
                 </div>
                 {% endif %}
-                <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#10B981] ring-2 ring-[#F5F8F6]" title="Validado pelo RH"></span>
+                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#10B981] ring-2 ring-[#F7F9F8]" title="Validado RH"></span>
             </div>
             <div class="min-w-0">
                 <p class="text-[11px] font-medium text-slate-400 leading-none">{{ saudacao }},</p>
@@ -26,91 +26,80 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-            <a href="{{ url_for('app_servidor_dados_pdf') }}" title="Exportar Documentação em PDF"
-               class="w-9 h-9 rounded-full bg-white border border-emerald-950/10 text-[#0B3D2E] flex items-center justify-center shadow-sm hover:border-emerald-400 active:scale-95 transition">
-                <i class="ph-bold ph-file-pdf text-base"></i>
+            <a href="{{ url_for('app_servidor_dados_pdf') }}" title="Exportar Ficha Completa em PDF"
+               class="w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-[#0B3D2E] flex items-center justify-center hover:border-emerald-400 active:scale-95 transition">
+                <i class="ph ph-file-pdf text-base"></i>
             </a>
             <a href="{{ url_for('app_servidor_sair') }}" title="Sair do aplicativo"
-               class="w-9 h-9 rounded-full bg-white border border-emerald-950/10 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-sm active:scale-95 transition">
-                <i class="ph-bold ph-sign-out text-base"></i>
+               class="w-9 h-9 rounded-full bg-white border border-[#E5ECE8] text-slate-400 hover:text-rose-600 flex items-center justify-center active:scale-95 transition">
+                <i class="ph ph-sign-out text-base"></i>
             </a>
         </div>
     </header>
 
-    <main class="px-5 space-y-5">
-        <!-- 1. CARTÃO FUNCIONAL DIGITAL 3D INTERATIVO (TOQUE PARA VIRAR E VER QR CODE) -->
+    <main class="px-5 space-y-4">
+        <!-- 1. CARTÃO FUNCIONAL 3D MINIMALISTA (TOQUE PARA VIRAR) -->
         <section class="flip-scene anim-scale-in">
-            <div id="carteiraFlipCard" class="flip-card" onclick="virarCarteiraDigital()" role="button" tabindex="0" aria-label="Toque para virar sua carteira funcional digital">
-                <!-- FRENTE DO CARTÃO -->
-                <div class="flip-face bg-gradient-to-br from-[#0B3D2E] via-[#0F4937] to-[#14532D] p-5 text-white shadow-xl border border-white/10 flex flex-col justify-between">
-                    <!-- Detalhes geométricos sutis -->
-                    <div class="absolute -top-12 -right-10 w-40 h-40 rounded-full bg-[#10B981]/20 blur-2xl pointer-events-none"></div>
-                    <div class="absolute -bottom-10 left-8 w-28 h-28 rounded-full bg-[#FACC15]/10 blur-2xl pointer-events-none"></div>
+            <div id="carteiraFlipCard" class="flip-card" onclick="virarCarteiraDigital()" role="button" tabindex="0" aria-label="Toque para virar carteira digital">
+                <!-- FRENTE -->
+                <div class="flip-face bg-gradient-to-br from-[#0B3D2E] to-[#134D3A] p-5 text-white shadow-lg flex flex-col justify-between">
+                    <div class="absolute -top-14 -right-12 w-36 h-36 rounded-full bg-[#10B981]/15 blur-2xl pointer-events-none"></div>
 
                     <div class="relative z-10 flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="text-[11px] font-light tracking-[0.18em] text-white/90">SERVIDOR</span>
-                            <span class="text-[11px] font-extrabold text-[#FACC15]">360</span>
-                        </div>
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-300/30 text-[9.5px] font-bold text-emerald-100">
-                            <i class="ph-fill ph-seal-check text-[#FACC15] text-xs"></i>
-                            Validado RH
+                        <span class="text-[10.5px] font-light tracking-[0.2em] text-white/85">
+                            SERVIDOR <strong class="font-extrabold text-[#FACC15] tracking-normal">360</strong>
+                        </span>
+                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-200">
+                            <i class="ph-fill ph-seal-check text-[#FACC15] text-xs"></i> Validado
                         </span>
                     </div>
 
                     <div class="relative z-10 flex items-center gap-3.5 my-2">
                         {% if foto_uri %}
                         <img src="{{ foto_uri }}" alt="Foto 3x4"
-                             class="w-14 h-[68px] rounded-xl object-cover border border-[#FACC15]/70 shadow-md shrink-0 bg-emerald-950">
+                             class="w-13 h-16 w-[52px] h-[64px] rounded-xl object-cover border border-white/25 shrink-0 bg-emerald-950">
                         {% endif %}
                         <div class="min-w-0 flex-1">
-                            <p class="text-sm font-extrabold tracking-tight leading-snug line-clamp-2">{{ funcionario.nome }}</p>
-                            <p class="text-[11px] font-semibold text-[#FACC15] truncate mt-0.5">
+                            <p class="text-[13.5px] font-extrabold leading-snug line-clamp-2">{{ funcionario.nome }}</p>
+                            <p class="text-[11px] font-medium text-[#FACC15] truncate mt-0.5">
                                 {{ funcionario.funcao.nome if funcionario.funcao else (funcionario.lotacao or 'Servidor Municipal') }}
                             </p>
-                            <p class="text-[10px] text-emerald-200/85 truncate mt-0.5">
+                            <p class="text-[10px] text-emerald-200/80 truncate mt-0.5">
                                 {{ funcionario.secretaria.nome if funcionario.secretaria else (municipio.nome if municipio else 'Prefeitura Municipal') }}
                             </p>
                         </div>
                     </div>
 
-                    <div class="relative z-10 flex items-center justify-between pt-2.5 border-t border-white/10 text-[10px]">
-                        <div class="flex items-center gap-3 text-emerald-100/90">
-                            <span>Mat.: <strong class="text-white">{{ funcionario.num_vinculo or ('#' ~ funcionario.id) }}</strong></span>
-                            <span>•</span>
-                            <span>{{ funcionario.tipo_vinculo or 'Servidor' }}</span>
-                        </div>
+                    <div class="relative z-10 flex items-center justify-between pt-2.5 border-t border-white/10 text-[10px] text-emerald-100/85">
+                        <span>Mat. <strong class="text-white">{{ funcionario.num_vinculo or ('#' ~ funcionario.id) }}</strong> • {{ funcionario.tipo_vinculo or 'Servidor' }}</span>
                         <span class="inline-flex items-center gap-1 text-[#FACC15] font-bold">
-                            <i class="ph-bold ph-qr-code text-xs"></i>
-                            <span>Virar</span>
+                            <i class="ph ph-qr-code text-xs"></i> QR Code
                         </span>
                     </div>
                 </div>
 
-                <!-- VERSO DO CARTÃO (QR CODE + AÇÕES DIRETAS) -->
-                <div class="flip-face flip-back bg-white p-4 border border-emerald-950/10 shadow-xl flex items-center gap-4">
-                    <div class="p-2 rounded-2xl bg-[#F5F8F6] border border-emerald-950/10 shrink-0">
+                <!-- VERSO -->
+                <div class="flip-face flip-back bg-white p-4 border border-[#E5ECE8] shadow-md flex items-center gap-4">
+                    <div class="p-2 rounded-2xl bg-[#F7F9F8] border border-[#E5ECE8] shrink-0">
                         <img src="{{ qr_carteira }}" alt="QR Code Validação" class="w-28 h-28">
                     </div>
                     <div class="flex-1 min-w-0 space-y-1.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-700">Identidade Digital</span>
-                            <span class="text-[10px] font-bold text-slate-400 inline-flex items-center gap-0.5">
-                                <i class="ph ph-arrows-clockwise"></i> Voltar
-                            </span>
+                            <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-700">Carteira Digital</span>
+                            <span class="text-[10px] text-slate-400">Voltar ↻</span>
                         </div>
                         <p class="text-[11px] font-bold text-[#0B3D2E] truncate">
-                            {{ funcionario.local_trabalho.nome if funcionario.local_trabalho else (funcionario.lotacao or 'Unidade não informada') }}
+                            {{ funcionario.local_trabalho.nome if funcionario.local_trabalho else (funcionario.lotacao or '—') }}
                         </p>
                         <p class="text-[10px] text-slate-500">CPF: <strong class="text-slate-700">{{ cpf_formatado }}</strong></p>
                         <div class="flex items-center gap-1.5 pt-1.5" onclick="event.stopPropagation()">
                             <a href="{{ url_for('app_servidor_dados_pdf') }}"
-                               class="px-2.5 py-1.5 rounded-lg bg-[#0B3D2E] text-white text-[10px] font-bold inline-flex items-center gap-1 active:scale-95 transition">
-                                <i class="ph-bold ph-file-pdf text-[#FACC15]"></i> PDF
+                               class="px-2.5 py-1.5 rounded-lg bg-[#0B3D2E] text-white text-[10px] font-bold inline-flex items-center gap-1">
+                                <i class="ph-bold ph-file-pdf text-[#FACC15]"></i> Ficha PDF
                             </a>
                             <a href="{{ url_validar }}" target="_blank"
-                               class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-[#0B3D2E] text-[10px] font-bold inline-flex items-center gap-1 active:scale-95 transition">
-                                <i class="ph-bold ph-shield-check"></i> Validar
+                               class="px-2.5 py-1.5 rounded-lg bg-[#F7F9F8] border border-[#E5ECE8] text-[#0B3D2E] text-[10px] font-bold inline-flex items-center gap-1">
+                                Validar
                             </a>
                         </div>
                     </div>
@@ -118,223 +107,153 @@
             </div>
         </section>
 
-        <!-- 2. TRILHO RÁPIDO INTERATIVO (AÇÕES DE 1 TOQUE) -->
-        <section class="flex gap-2.5 overflow-x-auto no-scrollbar py-0.5 anim-fade-up delay-1">
-            <a href="{{ url_for('app_servidor_dados_pdf') }}"
-               class="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-emerald-950/10 shadow-sm text-xs font-bold text-[#0B3D2E] hover:border-emerald-400 active:scale-95 transition">
-                <span class="w-6 h-6 rounded-lg bg-emerald-50 text-[#0B3D2E] flex items-center justify-center">
-                    <i class="ph-bold ph-file-pdf text-sm"></i>
+        <!-- 2. CARD DESTAQUE CLEAN: FOLHA DE PONTO DO MÊS -->
+        <a href="{{ url_for('app_servidor_ponto') }}"
+           class="block app-card app-card-interactive p-4 anim-fade-up delay-1">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[#0B3D2E] flex items-center justify-center shrink-0">
+                        <i class="ph-duotone ph-calendar-check text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-[13.5px] font-extrabold text-[#0B3D2E] leading-tight">
+                            Folha de Ponto • {{ folha_atual.mes_nome }}
+                        </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            {{ folha_atual.resumo.presencas }} presença(s) •
+                            <span class="{% if folha_atual.resumo.faltas > 0 %}text-rose-600 font-bold{% endif %}">{{ folha_atual.resumo.faltas }} falta(s)</span>
+                            {% if folha_atual.resumo.em_analise > 0 %} • {{ folha_atual.resumo.em_analise }} em análise{% endif %}
+                        </p>
+                    </div>
+                </div>
+                {% if folha_atual.resumo.faltas > 0 %}
+                <span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold shrink-0">
+                    Justificar
                 </span>
-                <span>Exportar Ficha PDF</span>
+                {% else %}
+                <i class="ph ph-caret-right text-slate-400 card-arrow"></i>
+                {% endif %}
+            </div>
+        </a>
+
+        <!-- 3. BENTO GRID 2x2 MINIMALISTA -->
+        <section class="grid grid-cols-2 gap-3">
+            <a href="{{ url_for('app_servidor_dados') }}"
+               class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[122px] anim-fade-up delay-2">
+                <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-xl bg-[#F2F7F4] text-[#0B3D2E] flex items-center justify-center">
+                        <i class="ph-duotone ph-identification-card text-lg"></i>
+                    </span>
+                    <span class="text-[10px] font-bold text-emerald-700">{{ completude.percentual }}%</span>
+                </div>
+                <div class="mt-3">
+                    <h3 class="text-[13px] font-extrabold text-[#0B3D2E]">Documentação</h3>
+                    <p class="text-[10.5px] text-slate-400 mt-0.5">Ficha completa e PDF</p>
+                </div>
             </a>
 
-            {% if contrato_assinado_recente %}
-            <a href="{{ url_for('app_servidor_contrato_download', contrato_id=contrato_assinado_recente.id, tipo='assinado') }}"
-               class="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-emerald-950/10 shadow-sm text-xs font-bold text-[#0B3D2E] hover:border-emerald-400 active:scale-95 transition">
-                <span class="w-6 h-6 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                    <i class="ph-bold ph-download-simple text-sm"></i>
-                </span>
-                <span>Baixar Contrato</span>
+            <a href="{{ url_for('app_servidor_contratos') }}"
+               class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[122px] anim-fade-up delay-3">
+                <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-xl bg-amber-50/80 text-amber-800 flex items-center justify-center">
+                        <i class="ph-duotone ph-file-text text-lg"></i>
+                    </span>
+                    {% if contratos_assinados_qtd > 0 %}
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    {% endif %}
+                </div>
+                <div class="mt-3">
+                    <h3 class="text-[13px] font-extrabold text-[#0B3D2E]">Meu Contrato</h3>
+                    <p class="text-[10.5px] text-slate-400 mt-0.5">
+                        {% if contratos_assinados_qtd > 0 %}{{ contratos_assinados_qtd }} via(s) assinada(s){% else %}Acompanhar assinatura{% endif %}
+                    </p>
+                </div>
             </a>
-            {% endif %}
-
-            <button type="button" onclick="copiarTextoApp('{{ cpf_formatado }}', 'CPF copiado!')"
-                    class="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-emerald-950/10 shadow-sm text-xs font-bold text-[#0B3D2E] hover:border-emerald-400 active:scale-95 transition">
-                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
-                    <i class="ph-bold ph-copy text-sm"></i>
-                </span>
-                <span>Copiar CPF</span>
-            </button>
 
             <a href="{{ url_for('app_servidor_solicitacoes') }}"
-               class="shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-emerald-950/10 shadow-sm text-xs font-bold text-[#0B3D2E] hover:border-emerald-400 active:scale-95 transition">
-                <span class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                    <i class="ph-bold ph-pencil-simple text-sm"></i>
-                </span>
-                <span>Atualizar Dado</span>
+               class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[122px] anim-fade-up delay-4">
+                <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-xl bg-[#F2F7F4] text-[#0B3D2E] flex items-center justify-center">
+                        <i class="ph-duotone ph-pencil-simple-line text-lg"></i>
+                    </span>
+                    {% if solicitacoes_pendentes_qtd > 0 %}
+                    <span class="text-[10px] font-bold text-amber-700">{{ solicitacoes_pendentes_qtd }}</span>
+                    {% endif %}
+                </div>
+                <div class="mt-3">
+                    <h3 class="text-[13px] font-extrabold text-[#0B3D2E]">Alterar Dados</h3>
+                    <p class="text-[10.5px] text-slate-400 mt-0.5">Solicitar correção ao RH</p>
+                </div>
+            </a>
+
+            <a href="{{ url_for('app_servidor_atestados') }}"
+               class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[122px] anim-fade-up delay-5">
+                <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-xl bg-rose-50/80 text-rose-700 flex items-center justify-center">
+                        <i class="ph-duotone ph-first-aid-kit text-lg"></i>
+                    </span>
+                    {% if atestados_pendentes_qtd > 0 %}
+                    <span class="text-[10px] font-bold text-rose-600">{{ atestados_pendentes_qtd }}</span>
+                    {% endif %}
+                </div>
+                <div class="mt-3">
+                    <h3 class="text-[13px] font-extrabold text-[#0B3D2E]">Atestados</h3>
+                    <p class="text-[10.5px] text-slate-400 mt-0.5">Protocolos e parecer RH</p>
+                </div>
             </a>
         </section>
 
-        <!-- 3. BENTO GRID INTERATIVO 2x2 (DELICADO E DIRETO) -->
-        <section class="space-y-2.5">
-            <div class="flex items-center justify-between px-0.5 anim-fade-up delay-2">
-                <h2 class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
-                    Meu Espaço Funcional
-                </h2>
-                <span class="text-[10px] font-semibold text-emerald-700">{{ municipio.nome if municipio else 'Prefeitura' }}</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-                <!-- Card Bento 1: Documentação Completa -->
-                <a href="{{ url_for('app_servidor_dados') }}"
-                   class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[142px] anim-fade-up delay-2 group">
-                    <div class="flex items-start justify-between">
-                        <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[#0B3D2E] flex items-center justify-center group-hover:bg-[#0B3D2E] group-hover:text-[#FACC15] transition-colors">
-                            <i class="ph-duotone ph-identification-card text-xl"></i>
-                        </div>
-                        <span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                            {{ completude.percentual }}%
-                        </span>
-                    </div>
-                    <div class="mt-3">
-                        <h3 class="text-[13.5px] font-extrabold text-[#0B3D2E] leading-snug">Documentação</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Ficha completa, GED e PDF</p>
-                        <div class="h-1.5 w-full rounded-full bg-slate-100 mt-2.5 overflow-hidden">
-                            <div class="h-full rounded-full bg-gradient-to-r from-[#0B3D2E] to-[#10B981]" style="width: {{ completude.percentual }}%"></div>
-                        </div>
-                    </div>
-                </a>
-
-                <!-- Card Bento 2: Contratos -->
-                <a href="{{ url_for('app_servidor_contratos') }}"
-                   class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[142px] anim-fade-up delay-3 group">
-                    <div class="flex items-start justify-between">
-                        <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center group-hover:bg-[#0B3D2E] group-hover:text-[#FACC15] transition-colors">
-                            <i class="ph-duotone ph-file-text text-xl"></i>
-                        </div>
-                        {% if contratos_assinados_qtd > 0 %}
-                        <span class="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                            {{ contratos_assinados_qtd }} assinado
-                        </span>
-                        {% else %}
-                        <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                            {{ contratos_total_qtd }}
-                        </span>
-                        {% endif %}
-                    </div>
-                    <div class="mt-3">
-                        <h3 class="text-[13.5px] font-extrabold text-[#0B3D2E] leading-snug">Meu Contrato</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">2ª via assinada e selo digital</p>
-                        <span class="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0B3D2E] mt-2">
-                            Acessar <i class="ph-bold ph-arrow-right text-xs card-arrow"></i>
-                        </span>
-                    </div>
-                </a>
-
-                <!-- Card Bento 3: Alterar Dados -->
-                <a href="{{ url_for('app_servidor_solicitacoes') }}"
-                   class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[142px] anim-fade-up delay-4 group">
-                    <div class="flex items-start justify-between">
-                        <div class="w-10 h-10 rounded-2xl bg-teal-50 text-teal-800 flex items-center justify-center group-hover:bg-[#0B3D2E] group-hover:text-[#FACC15] transition-colors">
-                            <i class="ph-duotone ph-pencil-simple-line text-xl"></i>
-                        </div>
-                        {% if solicitacoes_pendentes_qtd > 0 %}
-                        <span class="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                            {{ solicitacoes_pendentes_qtd }} aberta(s)
-                        </span>
-                        {% endif %}
-                    </div>
-                    <div class="mt-3">
-                        <h3 class="text-[13.5px] font-extrabold text-[#0B3D2E] leading-snug">Alterar Dados</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Atualizar cadastro via RH</p>
-                        <span class="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0B3D2E] mt-2">
-                            Solicitar <i class="ph-bold ph-arrow-right text-xs card-arrow"></i>
-                        </span>
-                    </div>
-                </a>
-
-                <!-- Card Bento 4: Atestados -->
-                <a href="{{ url_for('app_servidor_atestados') }}"
-                   class="app-card app-card-interactive p-4 flex flex-col justify-between min-h-[142px] anim-fade-up delay-5 group">
-                    <div class="flex items-start justify-between">
-                        <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-700 flex items-center justify-center group-hover:bg-[#0B3D2E] group-hover:text-[#FACC15] transition-colors">
-                            <i class="ph-duotone ph-first-aid-kit text-xl"></i>
-                        </div>
-                        {% if atestados_pendentes_qtd > 0 %}
-                        <span class="text-[10px] font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
-                            {{ atestados_pendentes_qtd }} análise
-                        </span>
-                        {% endif %}
-                    </div>
-                    <div class="mt-3">
-                        <h3 class="text-[13.5px] font-extrabold text-[#0B3D2E] leading-snug">Atestados</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Justificativas e protocolos</p>
-                        <span class="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0B3D2E] mt-2">
-                            Enviar <i class="ph-bold ph-arrow-right text-xs card-arrow"></i>
-                        </span>
-                    </div>
-                </a>
-            </div>
-        </section>
-
-        <!-- 4. CARD DELICADO DE COMPLETUDE (SÓ SE FALTAR ALGUM CAMPO) -->
-        {% if completude.percentual < 100 and completude.faltantes %}
-        <a href="{{ url_for('app_servidor_solicitacoes') }}"
-           class="app-card app-card-interactive p-4 flex items-center gap-3.5 bg-gradient-to-r from-white to-amber-50/60 border-amber-200/70 anim-fade-up delay-5">
-            <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                <i class="ph-fill ph-sparkle text-lg"></i>
-            </div>
-            <div class="flex-1 min-w-0">
-                <p class="text-xs font-extrabold text-[#0B3D2E]">Deixe sua ficha 100% completa</p>
-                <p class="text-[11px] text-slate-500 truncate mt-0.5">
-                    Pendente: {{ completude.faltantes|join(', ') }}
-                </p>
-            </div>
-            <i class="ph ph-caret-right text-slate-400 card-arrow shrink-0"></i>
-        </a>
-        {% endif %}
-
-        <!-- 5. ATIVIDADES RECENTES (SOLICITAÇÕES E ATESTADOS) -->
+        <!-- 4. ATIVIDADES RECENTES (COMPACTO E CLEAN) -->
         {% if ultimas_solicitacoes or ultimos_atestados %}
-        <section class="space-y-2.5 anim-fade-up delay-5">
-            <h2 class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400 px-0.5">
-                Acompanhamento Recente
+        <section class="space-y-2 anim-fade-up delay-5">
+            <h2 class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-400 px-0.5">
+                Recentes
             </h2>
-            <div class="app-card divide-y divide-slate-100 overflow-hidden">
-                {% for s in ultimas_solicitacoes %}
-                <a href="{{ url_for('app_servidor_solicitacoes') }}" class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-[#0B3D2E] flex items-center justify-center shrink-0">
-                            <i class="ph-bold ph-pencil-simple-line text-sm"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold text-[#0B3D2E] truncate">Alteração • {{ s.protocolo }}</p>
-                            <p class="text-[10.5px] text-slate-400">{{ s.data_solicitacao.strftime('%d/%m/%Y') if s.data_solicitacao else '' }}</p>
-                        </div>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase shrink-0
-                        {% if s.status == 'APROVADO' %}bg-emerald-100 text-emerald-800
-                        {% elif s.status == 'RECUSADO' %}bg-rose-100 text-rose-700
-                        {% else %}bg-amber-100 text-amber-800{% endif %}">
-                        {{ s.status }}
-                    </span>
-                </a>
-                {% endfor %}
-
+            <div class="app-card divide-y divide-[#EEF3F0] overflow-hidden">
                 {% for j in ultimos_atestados %}
-                <a href="{{ url_for('app_servidor_atestados') }}" class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-                            <i class="ph-bold ph-first-aid text-sm"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold text-[#0B3D2E] truncate">Atestado • {{ j.protocolo }}</p>
-                            <p class="text-[10.5px] text-slate-400">{{ j.dias_solicitados }} dia(s) • {{ j.data_solicitacao.strftime('%d/%m/%Y') if j.data_solicitacao else '' }}</p>
-                        </div>
+                <a href="{{ url_for('app_servidor_ponto') }}" class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-[#0B3D2E] truncate">Justificativa • {{ j.protocolo }}</p>
+                        <p class="text-[10.5px] text-slate-400">{{ j.data_inicio_afastamento.strftime('%d/%m/%Y') if j.data_inicio_afastamento else '' }} • {{ j.dias_solicitados }} dia(s)</p>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase shrink-0
-                        {% if j.status == 'APROVADO' %}bg-emerald-100 text-emerald-800
-                        {% elif j.status == 'REJEITADO' %}bg-rose-100 text-rose-700
-                        {% else %}bg-amber-100 text-amber-800{% endif %}">
+                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase shrink-0
+                        {% if j.status == 'APROVADO' %}bg-emerald-50 text-emerald-700
+                        {% elif j.status == 'REJEITADO' %}bg-rose-50 text-rose-700
+                        {% else %}bg-amber-50 text-amber-700{% endif %}">
                         {{ j.status }}
                     </span>
                 </a>
                 {% endfor %}
+
+                {% for s in ultimas_solicitacoes %}
+                <a href="{{ url_for('app_servidor_solicitacoes') }}" class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-[#0B3D2E] truncate">Alteração • {{ s.protocolo }}</p>
+                        <p class="text-[10.5px] text-slate-400">{{ s.data_solicitacao.strftime('%d/%m/%Y') if s.data_solicitacao else '' }}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase shrink-0
+                        {% if s.status == 'APROVADO' %}bg-emerald-50 text-emerald-700
+                        {% elif s.status == 'RECUSADO' %}bg-rose-50 text-rose-700
+                        {% else %}bg-amber-50 text-amber-700{% endif %}">
+                        {{ s.status }}
+                    </span>
+                </a>
+                {% endfor %}
             </div>
         </section>
         {% endif %}
 
-        <!-- Banner Discreto de Instalação PWA (se ainda estiver no navegador) -->
+        <!-- Banner Discreto de Instalação PWA -->
         <button type="button" id="pwaInstallCard" onclick="acionarInstalacaoPWA()"
-                class="hidden w-full text-left app-card p-3.5 border-emerald-200 bg-white flex items-center gap-3 active:scale-[0.98] transition">
+                class="hidden w-full text-left app-card p-3.5 flex items-center gap-3 active:scale-[0.98] transition">
             <div class="w-9 h-9 rounded-xl bg-[#0B3D2E] text-[#FACC15] flex items-center justify-center shrink-0">
                 <i class="ph-bold ph-device-mobile text-base"></i>
             </div>
             <div class="flex-1 min-w-0">
-                <p class="text-xs font-extrabold text-[#0B3D2E]">Instalar SERVIDOR 360</p>
-                <p class="text-[10.5px] text-slate-500">Fixe o ícone na tela inicial do seu celular</p>
+                <p class="text-xs font-bold text-[#0B3D2E]">Instalar SERVIDOR 360</p>
+                <p class="text-[10.5px] text-slate-400">Adicionar à tela inicial do celular</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-[#0B3D2E] text-[10px] font-extrabold">Instalar</span>
+            <span class="text-[10.5px] font-bold text-emerald-700">Instalar</span>
         </button>
     </main>
 </div>

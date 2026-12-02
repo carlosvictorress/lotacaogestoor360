@@ -8928,8 +8928,14 @@ def app_servidor_manifest():
         ],
         "shortcuts": [
             {
-                "name": "Meus Dados",
-                "short_name": "Dados",
+                "name": "Folha de Ponto",
+                "short_name": "Ponto",
+                "url": "/app-servidor/ponto",
+                "icons": [{"src": "/static/pwa/icon-192.png", "sizes": "192x192"}],
+            },
+            {
+                "name": "Minha Documentação",
+                "short_name": "Docs",
                 "url": "/app-servidor/dados",
                 "icons": [{"src": "/static/pwa/icon-192.png", "sizes": "192x192"}],
             },
@@ -8937,12 +8943,6 @@ def app_servidor_manifest():
                 "name": "Meu Contrato",
                 "short_name": "Contrato",
                 "url": "/app-servidor/contratos",
-                "icons": [{"src": "/static/pwa/icon-192.png", "sizes": "192x192"}],
-            },
-            {
-                "name": "Solicitar Alteração",
-                "short_name": "Alteração",
-                "url": "/app-servidor/solicitacoes",
                 "icons": [{"src": "/static/pwa/icon-192.png", "sizes": "192x192"}],
             },
         ],
@@ -9687,6 +9687,26 @@ def app_servidor_inicio():
     qr_carteira = app_servidor_service.gerar_qr_code_data_uri(url_validar)
     completude = app_servidor_service.calcular_completude_cadastral(func_obj)
 
+    # Resumo da Folha de Ponto do mês atual
+    ano_atual, mes_atual = app_servidor_service.resolver_mes_referencia(None)
+    regs_mes = (
+        RegistroPonto.query.filter(
+            RegistroPonto.funcionario_id == func_obj.id,
+            func.extract("year", RegistroPonto.data_hora) == ano_atual,
+            func.extract("month", RegistroPonto.data_hora) == mes_atual,
+        )
+        .order_by(RegistroPonto.data_hora.asc())
+        .all()
+    )
+    justs_all = (
+        JustificativaFalta.query.filter_by(funcionario_id=func_obj.id)
+        .order_by(JustificativaFalta.data_solicitacao.desc())
+        .all()
+    )
+    folha_atual = app_servidor_service.montar_folha_ponto_mensal(
+        ano_atual, mes_atual, regs_mes, justs_all
+    )
+
     return render_template(
         "app_servidor_home.html",
         active_tab="inicio",
@@ -9705,8 +9725,178 @@ def app_servidor_inicio():
         ultimas_solicitacoes=ultimas_solicitacoes,
         ultimos_atestados=ultimos_atestados,
         completude=completude,
+        folha_atual=folha_atual,
         qr_carteira=qr_carteira,
         url_validar=url_validar,
+    )
+
+
+@app.route("/app-servidor/ponto")
+def app_servidor_ponto():
+    func_obj, conta = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return redirect(url_for("app_servidor_acesso"))
+
+    mun = _obter_municipio_app(func_obj)
+    ano, mes = app_servidor_service.resolver_mes_referencia(request.args.get("mes"))
+    registros = (
+        RegistroPonto.query.filter(
+            RegistroPonto.funcionario_id == func_obj.id,
+            func.extract("year", RegistroPonto.data_hora) == ano,
+            func.extract("month", RegistroPonto.data_hora) == mes,
+        )
+        .order_by(RegistroPonto.data_hora.asc())
+        .all()
+    )
+    justificativas = (
+        JustificativaFalta.query.filter_by(funcionario_id=func_obj.id)
+        .order_by(JustificativaFalta.data_solicitacao.desc())
+        .all()
+    )
+    folha = app_servidor_service.montar_folha_ponto_mensal(ano, mes, registros, justificativas)
+
+    return render_template(
+        "app_servidor_ponto.html",
+        active_tab="ponto",
+        funcionario=func_obj,
+        conta=conta,
+        municipio=mun,
+        folha=folha,
+        justificativas=justificativas[:20],
+        tipos_justificativa=app_servidor_service.TIPOS_JUSTIFICATIVA_PONTO,
+    )
+
+
+@app.route("/app-servidor/ponto/justificar", methods=["POST"])
+def app_servidor_ponto_justificar():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return redirect(url_for("app_servidor_acesso"))
+
+    data_falta_str = (request.form.get("data_falta") or "").strip()
+    mes_retorno = (request.form.get("mes_retorno") or "").strip()
+    tipo_just = (request.form.get("tipo_justificativa") or "").strip()
+    motivo_detalhe = (request.form.get("motivo_ausencia") or "").strip()
+    dias_str = (request.form.get("dias_solicitados") or "1").strip()
+
+    redirect_url = url_for("app_servidor_ponto", mes=mes_retorno) if mes_retorno else url_for("app_servidor_ponto")
+
+    if not data_falta_str:
+        flash("Selecione o dia da falta que deseja justificar.", "error")
+        return redirect(redirect_url)
+
+    try:
+        dt_falta = datetime.strptime(data_falta_str, "%Y-%m-%d").date()
+    except ValueError:
+        flash("Data da falta inválida.", "error")
+        return redirect(redirect_url)
+
+    hoje_br = app_servidor_service.now_br().date()
+    if dt_falta > hoje_br:
+        flash("Não é possível justificar uma data futura.", "warning")
+        return redirect(redirect_url)
+
+    try:
+        dias_req = max(1, min(365, int(dias_str)))
+    except ValueError:
+        dias_req = 1
+
+    if not motivo_detalhe or len(motivo_detalhe) < 5:
+        flash("Descreva brevemente o motivo da falta (mínimo 5 caracteres).", "error")
+        return redirect(redirect_url)
+
+    # Comprovante OBRIGATÓRIO para justificativa comprovada na Folha de Ponto
+    file = request.files.get("anexo")
+    if not file or not file.filename:
+        flash("Anexe um comprovante (foto ou PDF do atestado/declaração) para enviar a justificativa ao RH.", "error")
+        return redirect(redirect_url)
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    if ext not in app_servidor_service.ALLOWED_ANEXO_EXTS:
+        flash("Formato de comprovante não permitido. Envie apenas PDF, JPG, PNG ou WEBP.", "error")
+        return redirect(redirect_url)
+
+    file_bytes = file.read()
+    if not file_bytes:
+        flash("O arquivo enviado está vazio. Selecione um comprovante válido.", "error")
+        return redirect(redirect_url)
+    if len(file_bytes) > 5 * 1024 * 1024:
+        flash("O comprovante ultrapassa o limite máximo de 5 MB.", "error")
+        return redirect(redirect_url)
+
+    anexo_b64 = base64.b64encode(file_bytes).decode("utf-8")
+    ocr_res = {"crm": None, "cid": None, "dias": None}
+    try:
+        ocr_res = extrair_dados_ocr_atestado(file_bytes, file.filename)
+    except Exception:
+        ocr_res = {"crm": None, "cid": None, "dias": None}
+
+    motivo_completo = f"[{tipo_just}] {motivo_detalhe}" if tipo_just else motivo_detalhe
+    ano_proto = app_servidor_service.now_br().year
+    protocolo = f"JUST-{ano_proto}-{str(uuid.uuid4().hex[:6]).upper()}"
+
+    just = JustificativaFalta(
+        protocolo=protocolo,
+        funcionario_id=func_obj.id,
+        secretaria_id=func_obj.secretaria_id,
+        motivo_ausencia=motivo_completo[:1500],
+        data_inicio_afastamento=dt_falta,
+        dias_solicitados=dias_req,
+        anexo_base64=anexo_b64,
+        extensao_anexo=ext,
+        crm_medico_ocr=ocr_res.get("crm"),
+        cid_ocr=ocr_res.get("cid"),
+        dias_atestado_ocr=ocr_res.get("dias"),
+        status="PENDENTE",
+    )
+    db.session.add(just)
+    db.session.commit()
+
+    flash(
+        f"Justificativa comprovada enviada ao RH para {dt_falta.strftime('%d/%m/%Y')}! Protocolo: {protocolo}.",
+        "success",
+    )
+    return redirect(url_for("app_servidor_ponto", mes=dt_falta.strftime("%Y-%m")))
+
+
+@app.route("/app-servidor/ponto/pdf")
+def app_servidor_ponto_pdf():
+    func_obj, _ = _obter_servidor_app_autenticado()
+    if not func_obj:
+        return redirect(url_for("app_servidor_acesso"))
+
+    mun = _obter_municipio_app(func_obj)
+    ano, mes = app_servidor_service.resolver_mes_referencia(request.args.get("mes"))
+    registros = (
+        RegistroPonto.query.filter(
+            RegistroPonto.funcionario_id == func_obj.id,
+            func.extract("year", RegistroPonto.data_hora) == ano,
+            func.extract("month", RegistroPonto.data_hora) == mes,
+        )
+        .order_by(RegistroPonto.data_hora.asc())
+        .all()
+    )
+    justificativas = (
+        JustificativaFalta.query.filter_by(funcionario_id=func_obj.id)
+        .order_by(JustificativaFalta.data_solicitacao.desc())
+        .all()
+    )
+    folha = app_servidor_service.montar_folha_ponto_mensal(ano, mes, registros, justificativas)
+    url_validar = url_for("validar_documento", codigo=func_obj.token_validacao, _external=True)
+    logo_path = os.path.join(app.root_path, "static", "logo.png")
+
+    pdf_bytes = app_servidor_service.gerar_pdf_folha_ponto_servidor(
+        funcionario=func_obj,
+        folha=folha,
+        municipio=mun,
+        url_validar=url_validar,
+        logo_path=logo_path if os.path.exists(logo_path) else None,
+    )
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"SERVIDOR360_Folha_Ponto_{folha['mes_ref']}.pdf",
     )
 
 

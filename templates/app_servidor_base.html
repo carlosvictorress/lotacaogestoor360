@@ -28,7 +28,7 @@
             --g360-mid: #14532D;
             --g360-green: #10B981;
             --g360-yellow: #FACC15;
-            --g360-bg: #F5F8F6;
+            --g360-bg: #F7F9F8;
         }
 
         * {
@@ -38,8 +38,8 @@
 
         html, body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #E8F0EB;
-            color: #102A22;
+            background-color: #EDF2EF;
+            color: #10261F;
             overscroll-behavior-y: contain;
             -webkit-font-smoothing: antialiased;
         }
@@ -52,7 +52,7 @@
             position: relative;
             display: flex;
             flex-direction: column;
-            box-shadow: 0 28px 65px -18px rgba(11, 61, 46, 0.20);
+            box-shadow: 0 24px 60px -20px rgba(11, 61, 46, 0.14);
             overflow-x: hidden;
         }
 
@@ -64,67 +64,67 @@
             }
         }
 
-        /* Animações suaves de aplicativo nativo */
+        /* Animações sutis e minimalistas */
         @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(14px); }
+            from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
         @keyframes scaleIn {
-            from { opacity: 0; transform: scale(0.96); }
+            from { opacity: 0; transform: scale(0.97); }
             to { opacity: 1; transform: scale(1); }
         }
 
         .anim-fade-up {
             opacity: 0;
-            animation: fadeUp 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: fadeUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .anim-scale-in {
             opacity: 0;
-            animation: scaleIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: scaleIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
-        .delay-1 { animation-delay: 0.05s; }
-        .delay-2 { animation-delay: 0.10s; }
-        .delay-3 { animation-delay: 0.15s; }
-        .delay-4 { animation-delay: 0.20s; }
-        .delay-5 { animation-delay: 0.25s; }
+        .delay-1 { animation-delay: 0.04s; }
+        .delay-2 { animation-delay: 0.08s; }
+        .delay-3 { animation-delay: 0.12s; }
+        .delay-4 { animation-delay: 0.16s; }
+        .delay-5 { animation-delay: 0.20s; }
 
-        /* Cards delicados e táteis */
+        /* Cards limpos, planos e delicados */
         .app-card {
             background: #FFFFFF;
-            border: 1px solid rgba(11, 61, 46, 0.065);
+            border: 1px solid #E7EEEA;
             border-radius: 1.25rem;
-            box-shadow: 0 4px 20px -8px rgba(11, 61, 46, 0.08);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
+            box-shadow: 0 2px 12px -6px rgba(11, 61, 46, 0.06);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         .app-card-interactive {
             cursor: pointer;
         }
         .app-card-interactive:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 28px -12px rgba(11, 61, 46, 0.16);
-            border-color: rgba(16, 185, 129, 0.32);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px -12px rgba(11, 61, 46, 0.12);
+            border-color: #CBE0D5;
         }
         .app-card-interactive:active {
-            transform: scale(0.975);
+            transform: scale(0.985);
         }
         .app-card-interactive .card-arrow {
-            transition: transform 0.22s ease, color 0.22s ease;
+            transition: transform 0.2s ease, color 0.2s ease;
         }
         .app-card-interactive:hover .card-arrow {
             transform: translateX(3px);
             color: #0B3D2E;
         }
 
-        /* Cartão Funcional 3D Flip Interativo */
+        /* Cartão Funcional 3D Flip */
         .flip-scene {
             perspective: 1200px;
         }
         .flip-card {
             position: relative;
             width: 100%;
-            min-height: 204px;
+            min-height: 192px;
             transform-style: preserve-3d;
-            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
             cursor: pointer;
         }
         .flip-card.is-flipped {
@@ -135,7 +135,7 @@
             inset: 0;
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
-            border-radius: 1.5rem;
+            border-radius: 1.4rem;
             overflow: hidden;
         }
         .flip-back {
@@ -144,7 +144,7 @@
 
         .brand-pill {
             background: linear-gradient(135deg, #0B3D2E 0%, #14532D 100%);
-            box-shadow: 0 10px 26px -8px rgba(11, 61, 46, 0.45);
+            box-shadow: 0 8px 22px -8px rgba(11, 61, 46, 0.38);
         }
 
         .safe-top {
@@ -154,7 +154,7 @@
             padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
         }
 
-        /* Bottom Bar flutuante delicada */
+        /* Bottom Bar minimalista */
         .bottom-nav-wrap {
             position: fixed;
             bottom: 0;
@@ -163,26 +163,22 @@
             width: 100%;
             max-width: 460px;
             z-index: 40;
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 6px;
-            background: linear-gradient(to top, rgba(245, 248, 246, 0.98) 65%, rgba(245, 248, 246, 0));
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 8px;
+            background: linear-gradient(to top, rgba(247, 249, 248, 0.98) 70%, rgba(247, 249, 248, 0));
         }
         .bottom-nav-inner {
-            background: rgba(255, 255, 255, 0.92);
+            background: rgba(255, 255, 255, 0.94);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(11, 61, 46, 0.08);
+            border: 1px solid #E5ECE8;
             border-radius: 1.35rem;
-            box-shadow: 0 10px 30px -10px rgba(11, 61, 46, 0.18);
+            box-shadow: 0 8px 28px -12px rgba(11, 61, 46, 0.14);
         }
 
-        /* Accordion suave */
-        .acc-body {
-            transition: max-height 0.28s ease, opacity 0.24s ease;
-        }
         .acc-caret {
-            transition: transform 0.24s ease;
+            transition: transform 0.22s ease;
         }
         .acc-open .acc-caret {
             transform: rotate(180deg);
@@ -203,7 +199,7 @@
                     {% for cat, msg in messages %}
                         {% set is_err = cat in ('error', 'danger') %}
                         {% set is_warn = cat == 'warning' %}
-                        <div class="pointer-events-auto anim-scale-in rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl border flex items-start gap-2.5 backdrop-blur-md
+                        <div class="pointer-events-auto anim-scale-in rounded-2xl px-4 py-3 text-xs font-semibold shadow-lg border flex items-start gap-2.5 backdrop-blur-md
                             {% if is_err %}bg-rose-50/95 text-rose-900 border-rose-200
                             {% elif is_warn %}bg-amber-50/95 text-amber-900 border-amber-200
                             {% else %}bg-emerald-50/95 text-emerald-950 border-emerald-200{% endif %}">
@@ -222,7 +218,7 @@
         {% endwith %}
 
         <!-- Micro Toast de Cópia / Feedback Rápido -->
-        <div id="microToast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0B3D2E] text-white text-xs font-bold shadow-xl flex items-center gap-2 border border-white/10">
+        <div id="microToast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0B3D2E] text-white text-xs font-semibold shadow-lg flex items-center gap-2">
             <i class="ph-fill ph-check-circle text-[#FACC15] text-sm"></i>
             <span id="microToastText">Copiado!</span>
         </div>
@@ -230,38 +226,38 @@
         <!-- Conteúdo Principal da Tela -->
         {% block body %}{% endblock %}
 
-        <!-- Navegação Inferior Flutuante Nativa (quando autenticado) -->
+        <!-- Navegação Inferior Flutuante Minimalista -->
         {% if active_tab is defined %}
         <nav class="bottom-nav-wrap safe-bottom" aria-label="Navegação principal do aplicativo">
             <div class="bottom-nav-inner grid grid-cols-5 px-1.5 py-1.5">
                 <a href="{{ url_for('app_servidor_inicio') }}"
-                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'inicio' %}bg-[#0B3D2E] text-white font-bold shadow-sm{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
-                    <i class="{% if active_tab == 'inicio' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-house text-[19px]"></i>
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'inicio' %}bg-[#0B3D2E] text-white font-bold{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
+                    <i class="{% if active_tab == 'inicio' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-house text-[18px]"></i>
                     <span class="text-[9.5px] tracking-tight">Início</span>
                 </a>
 
+                <a href="{{ url_for('app_servidor_ponto') }}"
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab in ('ponto', 'atestados') %}bg-[#0B3D2E] text-white font-bold{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
+                    <i class="{% if active_tab in ('ponto', 'atestados') %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-calendar-check text-[18px]"></i>
+                    <span class="text-[9.5px] tracking-tight">Ponto</span>
+                </a>
+
                 <a href="{{ url_for('app_servidor_dados') }}"
-                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'dados' %}bg-[#0B3D2E] text-white font-bold shadow-sm{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
-                    <i class="{% if active_tab == 'dados' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-identification-card text-[19px]"></i>
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'dados' %}bg-[#0B3D2E] text-white font-bold{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
+                    <i class="{% if active_tab == 'dados' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-identification-card text-[18px]"></i>
                     <span class="text-[9.5px] tracking-tight">Docs</span>
                 </a>
 
                 <a href="{{ url_for('app_servidor_contratos') }}"
-                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'contratos' %}bg-[#0B3D2E] text-white font-bold shadow-sm{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
-                    <i class="{% if active_tab == 'contratos' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-file-text text-[19px]"></i>
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'contratos' %}bg-[#0B3D2E] text-white font-bold{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
+                    <i class="{% if active_tab == 'contratos' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-file-text text-[18px]"></i>
                     <span class="text-[9.5px] tracking-tight">Contrato</span>
                 </a>
 
                 <a href="{{ url_for('app_servidor_solicitacoes') }}"
-                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'solicitacoes' %}bg-[#0B3D2E] text-white font-bold shadow-sm{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
-                    <i class="{% if active_tab == 'solicitacoes' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-pencil-simple-line text-[19px]"></i>
+                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'solicitacoes' %}bg-[#0B3D2E] text-white font-bold{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
+                    <i class="{% if active_tab == 'solicitacoes' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-pencil-simple-line text-[18px]"></i>
                     <span class="text-[9.5px] tracking-tight">Alterar</span>
-                </a>
-
-                <a href="{{ url_for('app_servidor_atestados') }}"
-                   class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all {% if active_tab == 'atestados' %}bg-[#0B3D2E] text-white font-bold shadow-sm{% else %}text-slate-400 hover:text-[#0B3D2E] font-medium{% endif %}">
-                    <i class="{% if active_tab == 'atestados' %}ph-fill text-[#FACC15]{% else %}ph{% endif %} ph-first-aid text-[19px]"></i>
-                    <span class="text-[9.5px] tracking-tight">Atestados</span>
                 </a>
             </div>
         </nav>
@@ -269,32 +265,32 @@
     </div>
 
     <!-- Modal Guia de Instalação iOS (Safari) -->
-    <div id="iosInstallModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div id="iosInstallModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl anim-scale-in">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-2.5">
-                    <img src="{{ url_for('static', filename='pwa/icon-192.png') }}" alt="SERVIDOR 360" class="w-10 h-10 rounded-xl shadow">
+                    <img src="{{ url_for('static', filename='pwa/icon-192.png') }}" alt="SERVIDOR 360" class="w-10 h-10 rounded-xl shadow-sm">
                     <div>
                         <h3 class="text-sm font-extrabold text-[#0B3D2E]">Instalar SERVIDOR 360</h3>
                         <p class="text-[11px] text-slate-500">Adicionar à tela inicial do iPhone</p>
                     </div>
                 </div>
-                <button type="button" onclick="document.getElementById('iosInstallModal').classList.add('hidden')" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
+                <button type="button" onclick="document.getElementById('iosInstallModal').classList.add('hidden')" class="p-1.5 rounded-full bg-slate-100 text-slate-500">
                     <i class="ph ph-x text-base"></i>
                 </button>
             </div>
-            <ol class="space-y-3 text-xs text-slate-700 mb-5">
+            <ol class="space-y-2.5 text-xs text-slate-700 mb-5">
                 <li class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl">
-                    <span class="w-7 h-7 rounded-full bg-[#0B3D2E] text-[#FACC15] font-extrabold flex items-center justify-center shrink-0">1</span>
-                    <span>Toque no ícone <strong>Compartilhar</strong> <i class="ph ph-export inline text-base text-[#0B3D2E]"></i> na barra inferior do Safari.</span>
+                    <span class="w-6 h-6 rounded-full bg-[#0B3D2E] text-[#FACC15] font-extrabold text-[11px] flex items-center justify-center shrink-0">1</span>
+                    <span>Toque em <strong>Compartilhar</strong> <i class="ph ph-export inline text-base text-[#0B3D2E]"></i> na barra inferior do Safari.</span>
                 </li>
                 <li class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl">
-                    <span class="w-7 h-7 rounded-full bg-[#0B3D2E] text-[#FACC15] font-extrabold flex items-center justify-center shrink-0">2</span>
-                    <span>Role e toque em <strong>"Adicionar à Tela de Início"</strong> e depois em <strong>Adicionar</strong>.</span>
+                    <span class="w-6 h-6 rounded-full bg-[#0B3D2E] text-[#FACC15] font-extrabold text-[11px] flex items-center justify-center shrink-0">2</span>
+                    <span>Toque em <strong>"Adicionar à Tela de Início"</strong> e confirme.</span>
                 </li>
             </ol>
             <button type="button" onclick="document.getElementById('iosInstallModal').classList.add('hidden')"
-                    class="w-full py-3 rounded-xl bg-[#0B3D2E] text-white font-bold text-xs shadow-lg active:scale-95 transition">
+                    class="w-full py-3 rounded-xl bg-[#0B3D2E] text-white font-bold text-xs active:scale-95 transition">
                 Entendi
             </button>
         </div>
@@ -350,7 +346,7 @@
             } else if (isIOS) {
                 document.getElementById('iosInstallModal').classList.remove('hidden');
             } else {
-                alert('Para instalar, abra o menu do navegador (⋮) e toque em "Instalar aplicativo" ou "Adicionar à tela inicial".');
+                alert('Abra o menu do navegador (⋮) e toque em "Instalar aplicativo" ou "Adicionar à tela inicial".');
             }
         }
 

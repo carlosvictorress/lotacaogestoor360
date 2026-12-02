@@ -996,3 +996,360 @@ def gerar_pdf_documentacao_servidor(
     doc.build(story)
     return buf.getvalue()
 
+
+# ==============================================================================
+# FOLHA DE PONTO MENSAL DO SERVIDOR & JUSTIFICATIVAS DE FALTA
+# ==============================================================================
+
+MESES_PT = [
+    "",
+    "Janeiro",
+    "Fevereiro",
+    "Março",
+    "Abril",
+    "Maio",
+    "Junho",
+    "Julho",
+    "Agosto",
+    "Setembro",
+    "Outubro",
+    "Novembro",
+    "Dezembro",
+]
+
+DIAS_SEMANA_CURTO = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+
+TIPOS_JUSTIFICATIVA_PONTO = [
+    "Atestado Médico / Odontológico",
+    "Declaração de Comparecimento",
+    "Serviço Externo / Formação",
+    "Licença / Afastamento Legal",
+    "Falha Técnica / Registro de Ponto",
+    "Outro Motivo Comprovado",
+]
+
+
+def resolver_mes_referencia(mes_param: Optional[str]) -> Tuple[int, int]:
+    """Valida 'YYYY-MM' ou retorna o mês/ano atual no fuso de Brasília."""
+    hoje = now_br().date()
+    if mes_param:
+        m = re.match(r"^(\d{4})-(\d{2})$", str(mes_param).strip())
+        if m:
+            ano, mes = int(m.group(1)), int(m.group(2))
+            if 2020 <= ano <= 2100 and 1 <= mes <= 12:
+                return ano, mes
+    return hoje.year, hoje.month
+
+
+def mes_anterior_proximo(ano: int, mes: int) -> Tuple[str, str]:
+    if mes == 1:
+        ant = f"{ano - 1:04d}-12"
+    else:
+        ant = f"{ano:04d}-{mes - 1:02d}"
+    if mes == 12:
+        prox = f"{ano + 1:04d}-01"
+    else:
+        prox = f"{ano:04d}-{mes + 1:02d}"
+    return ant, prox
+
+
+def montar_folha_ponto_mensal(
+    ano: int,
+    mes: int,
+    registros: List[Any],
+    justificativas: List[Any],
+    hoje_ref: Optional[date] = None,
+) -> Dict[str, Any]:
+    """
+    Constrói a estrutura completa e padronizada da Folha de Ponto Mensal do servidor:
+    - Agrupa batidas (RegistroPonto) por dia.
+    - Cruza com JustificativaFalta (APROVADO, PENDENTE, REJEITADO) cobrindo cada dia.
+    - Marca dias úteis passados/atual sem batida nem justificativa ativa como FALTA justificável.
+    """
+    import calendar
+    from datetime import timedelta
+
+    hoje = hoje_ref or now_br().date()
+    _, ultimo_dia = calendar.monthrange(ano, mes)
+
+    pontos_por_dia: Dict[int, List[Any]] = {}
+    for r in registros or []:
+        if getattr(r, "data_hora", None):
+            d = r.data_hora.day
+            pontos_por_dia.setdefault(d, []).append(r)
+
+    # Prioridade por dia: APROVADO > PENDENTE > REJEITADO
+    prio = {"APROVADO": 3, "PENDENTE": 2, "REJEITADO": 1}
+    just_por_dia: Dict[int, Any] = {}
+    for j in justificativas or []:
+        dt_ini = getattr(j, "data_inicio_afastamento", None)
+        if not dt_ini:
+            continue
+        if j.status == "APROVADO":
+            qtd = int(j.dias_liberados_municipio or j.dias_solicitados or 1)
+        else:
+            qtd = int(j.dias_solicitados or 1)
+        qtd = max(1, min(365, qtd))
+        for offset in range(qtd):
+            dt_d = dt_ini + timedelta(days=offset)
+            if dt_d.year == ano and dt_d.month == mes:
+                atual = just_por_dia.get(dt_d.day)
+                if atual is None or prio.get(j.status, 0) > prio.get(atual.status, 0):
+                    just_por_dia[dt_d.day] = j
+
+    dias_lista: List[Dict[str, Any]] = []
+    tot_presencas = 0
+    tot_faltas = 0
+    tot_abonados = 0
+    tot_em_analise = 0
+    tot_dias_uteis_decorridos = 0
+
+    for dia in range(1, ultimo_dia + 1):
+        dt = date(ano, mes, dia)
+        wd = dt.weekday()  # 0=Seg .. 6=Dom
+        eh_fim_semana = wd >= 5
+        eh_futuro = dt > hoje
+
+        batidas = sorted(pontos_por_dia.get(dia, []), key=lambda x: x.data_hora)
+        horarios = [b.data_hora.strftime("%H:%M") for b in batidas]
+        just = just_por_dia.get(dia)
+
+        if not eh_fim_semana and not eh_futuro:
+            tot_dias_uteis_decorridos += 1
+
+        pode_justificar = False
+        if batidas:
+            status = "PRESENTE"
+            status_label = "Presente"
+            tot_presencas += 1
+        elif just and just.status == "APROVADO":
+            status = "ABONADO"
+            status_label = "Abonado"
+            tot_abonados += 1
+        elif just and just.status == "PENDENTE":
+            status = "EM_ANALISE"
+            status_label = "Em análise"
+            tot_em_analise += 1
+        elif eh_fim_semana:
+            status = "FIM_DE_SEMANA"
+            status_label = "Descanso"
+        elif eh_futuro:
+            status = "FUTURO"
+            status_label = "Previsto"
+        else:
+            status = "FALTA"
+            status_label = "Falta"
+            tot_faltas += 1
+            pode_justificar = True
+
+        dias_lista.append({
+            "dia": dia,
+            "data": dt,
+            "data_iso": dt.strftime("%Y-%m-%d"),
+            "data_br": dt.strftime("%d/%m/%Y"),
+            "dia_semana": DIAS_SEMANA_CURTO[wd],
+            "eh_fim_semana": eh_fim_semana,
+            "eh_hoje": dt == hoje,
+            "eh_futuro": eh_futuro,
+            "status": status,
+            "status_label": status_label,
+            "horarios": horarios,
+            "qtd_batidas": len(horarios),
+            "primeira_batida": horarios[0] if horarios else None,
+            "ultima_batida": horarios[-1] if len(horarios) >= 2 else None,
+            "justificativa": just,
+            "pode_justificar": pode_justificar,
+        })
+
+    mes_ant, mes_prox = mes_anterior_proximo(ano, mes)
+    frequencia_pct = (
+        int(round(((tot_presencas + tot_abonados) / tot_dias_uteis_decorridos) * 100))
+        if tot_dias_uteis_decorridos > 0
+        else 100
+    )
+    frequencia_pct = min(100, max(0, frequencia_pct))
+
+    return {
+        "ano": ano,
+        "mes": mes,
+        "mes_ref": f"{ano:04d}-{mes:02d}",
+        "mes_nome": MESES_PT[mes],
+        "mes_anterior": mes_ant,
+        "mes_proximo": mes_prox,
+        "eh_mes_atual": (ano == hoje.year and mes == hoje.month),
+        "dias": dias_lista,
+        "resumo": {
+            "presencas": tot_presencas,
+            "faltas": tot_faltas,
+            "abonados": tot_abonados,
+            "em_analise": tot_em_analise,
+            "dias_uteis_decorridos": tot_dias_uteis_decorridos,
+            "frequencia_pct": frequencia_pct,
+        },
+    }
+
+
+def gerar_pdf_folha_ponto_servidor(
+    funcionario: Any,
+    folha: Dict[str, Any],
+    municipio: Any = None,
+    url_validar: str = "",
+    logo_path: Optional[str] = None,
+) -> bytes:
+    """Gera PDF oficial e minimalista do Espelho/Folha de Ponto Mensal do servidor."""
+    import hashlib
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import (
+        HRFlowable,
+        Image as RLImage,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    c_dark = colors.HexColor("#0B3D2E")
+    c_accent = colors.HexColor("#FACC15")
+    c_soft = colors.HexColor("#F4F8F6")
+    c_border = colors.HexColor("#D8E4DD")
+    c_text = colors.HexColor("#102A22")
+    c_muted = colors.HexColor("#5B7068")
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=13 * mm,
+        rightMargin=13 * mm,
+        topMargin=12 * mm,
+        bottomMargin=13 * mm,
+        title=f"Folha_Ponto_{folha['mes_ref']}_{normalizar_cpf(funcionario.cpf) or funcionario.id}",
+        author="SERVIDOR 360 — Gestoor360",
+    )
+
+    styles = getSampleStyleSheet()
+    st_hdr = ParagraphStyle("hdr", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=colors.white)
+    st_th = ParagraphStyle("th", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.4, leading=9, textColor=c_dark)
+    st_td = ParagraphStyle("td", parent=styles["Normal"], fontName="Helvetica", fontSize=7.6, leading=9.5, textColor=c_text)
+    st_ft = ParagraphStyle("ft", parent=styles["Normal"], fontName="Helvetica", fontSize=7, leading=9, textColor=c_muted, alignment=TA_CENTER)
+
+    story: List[Any] = []
+    largura = A4[0] - 26 * mm
+    mun_nome = getattr(municipio, "nome", None) or "Prefeitura Municipal"
+    emissao_str = now_br().strftime("%d/%m/%Y às %H:%M")
+
+    logo_el = ""
+    if logo_path and os.path.exists(logo_path):
+        try:
+            logo_el = RLImage(logo_path, width=13 * mm, height=13 * mm, kind="proportional")
+        except Exception:
+            logo_el = ""
+
+    hdr_txt = Paragraph(
+        f"<b>{escape(mun_nome.upper())}</b><br/>"
+        f"<font size='8' color='#D1FAE5'>SERVIDOR 360 • ESPELHO DA FOLHA DE PONTO — {escape(folha['mes_nome'].upper())}/{folha['ano']}</font><br/>"
+        f"<font size='7' color='#A7F3D0'>Emitido em {escape(emissao_str)} (Horário de Brasília)</font>",
+        st_hdr,
+    )
+    cols_h = [16 * mm, largura - 16 * mm] if logo_el else [largura]
+    row_h = [logo_el, hdr_txt] if logo_el else [hdr_txt]
+    t_hdr = Table([row_h], colWidths=cols_h)
+    t_hdr.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), c_dark),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story.append(t_hdr)
+    story.append(HRFlowable(width="100%", thickness=2, color=c_accent, spaceBefore=0, spaceAfter=5))
+
+    # Dados do servidor + resumo
+    sec_nome = funcionario.secretaria.nome if getattr(funcionario, "secretaria", None) else "—"
+    cargo_nome = funcionario.funcao.nome if getattr(funcionario, "funcao", None) else (funcionario.lotacao or "—")
+    local_nome = funcionario.local_trabalho.nome if getattr(funcionario, "local_trabalho", None) else (funcionario.lotacao or "—")
+    res = folha["resumo"]
+
+    info_p = Paragraph(
+        f"<b>Servidor:</b> {escape(_fmt_val(funcionario.nome))} &nbsp;|&nbsp; <b>CPF:</b> {escape(formatar_cpf(funcionario.cpf))}<br/>"
+        f"<b>Cargo:</b> {escape(cargo_nome)} &nbsp;|&nbsp; <b>Secretaria:</b> {escape(sec_nome)}<br/>"
+        f"<b>Unidade:</b> {escape(local_nome)} &nbsp;|&nbsp; <b>Competência:</b> {escape(folha['mes_nome'])}/{folha['ano']}<br/>"
+        f"<b>Resumo:</b> {res['presencas']} Presença(s) • {res['faltas']} Falta(s) • {res['abonados']} Abonado(s) • {res['em_analise']} Em análise RH",
+        st_td,
+    )
+    t_info = Table([[info_p]], colWidths=[largura])
+    t_info.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), c_soft),
+        ("BOX", (0, 0), (-1, -1), 0.5, c_border),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(t_info)
+    story.append(Spacer(1, 3 * mm))
+
+    # Tabela diária
+    rows = [[
+        Paragraph("Data", st_th),
+        Paragraph("Dia", st_th),
+        Paragraph("Situação", st_th),
+        Paragraph("Registros de Ponto", st_th),
+        Paragraph("Justificativa / Protocolo", st_th),
+    ]]
+    for d in folha["dias"]:
+        just = d["justificativa"]
+        obs = "—"
+        if just:
+            obs = f"{just.protocolo} ({just.status})"
+        hor_txt = "  •  ".join(d["horarios"]) if d["horarios"] else "—"
+        rows.append([
+            Paragraph(d["data_br"], st_td),
+            Paragraph(d["dia_semana"], st_td),
+            Paragraph(f"<b>{escape(d['status_label'])}</b>", st_td),
+            Paragraph(escape(hor_txt), st_td),
+            Paragraph(escape(obs), st_td),
+        ])
+
+    t_dias = Table(rows, colWidths=[21 * mm, 13 * mm, 28 * mm, 66 * mm, largura - 128 * mm], repeatRows=1)
+    t_style = [
+        ("BACKGROUND", (0, 0), (-1, 0), c_soft),
+        ("GRID", (0, 0), (-1, -1), 0.35, c_border),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]
+    for idx, d in enumerate(folha["dias"], start=1):
+        if d["status"] == "FALTA":
+            t_style.append(("BACKGROUND", (0, idx), (-1, idx), colors.HexColor("#FFF1F2")))
+        elif d["status"] == "FIM_DE_SEMANA":
+            t_style.append(("BACKGROUND", (0, idx), (-1, idx), colors.HexColor("#F8FAFC")))
+        elif d["status"] == "ABONADO":
+            t_style.append(("BACKGROUND", (0, idx), (-1, idx), colors.HexColor("#ECFDF5")))
+    t_dias.setStyle(TableStyle(t_style))
+    story.append(t_dias)
+    story.append(Spacer(1, 3 * mm))
+
+    selo = hashlib.sha256(
+        f"PONTO|{funcionario.id}|{folha['mes_ref']}|{emissao_str}".encode("utf-8")
+    ).hexdigest()[:20].upper()
+    story.append(Paragraph(
+        f"Espelho emitido eletronicamente via <b>SERVIDOR 360</b> • Protocolo: <b>{selo}</b>"
+        f"{(' • Validação: ' + escape(url_validar)) if url_validar else ''}",
+        st_ft,
+    ))
+
+    doc.build(story)
+    return buf.getvalue()
+
+
