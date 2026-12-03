@@ -201,7 +201,7 @@
         <img src="/static/logo.jpg" class="header-logo" onerror="this.style.display='none'">
         <div class="header-title">
             <h1>Prefeitura Municipal de Valença do Piauí</h1>
-            <h2>Secretaria Municipal de Educação - SEME</h2>
+            <h2>{{ j.funcionario.secretaria.nome if (j.funcionario and j.funcionario.secretaria) else (assinatura_gestor.secretaria_nome if assinatura_gestor else 'Secretaria Municipal') }}</h2>
             <p>Sistema Gestoor 360 • Módulo de Recursos Humanos & Frequência</p>
         </div>
         <div class="badge-protocolo">
@@ -331,16 +331,25 @@
     </div>
 
     <!-- ASSINATURAS -->
-    <div class="signatures">
+    <div class="signatures" style="align-items: flex-end;">
         <div class="sig-block">
             <div class="sig-line"></div>
             <div class="sig-title">Assinatura do Servidor</div>
             <div class="sig-sub">{{ j.funcionario.nome }}</div>
         </div>
-        <div class="sig-block">
+        <div class="sig-block" style="width: 260px;">
+            {% if assinatura_gestor and assinatura_gestor.usar_em_relatorios and assinatura_gestor.assinatura_b64 %}
+            <img src="{{ assinatura_gestor.assinatura_b64 }}" alt="Assinatura Oficial" style="max-height: 46px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto 2px auto;">
+            {% endif %}
             <div class="sig-line"></div>
+            {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+            <div class="sig-title">{{ assinatura_gestor.nome_exibicao or assinatura_gestor.nome_completo }}</div>
+            <div class="sig-sub">{{ assinatura_gestor.carimbo_linha1 or assinatura_gestor.cargo_oficial }}</div>
+            {% if assinatura_gestor.carimbo_linha2 %}<div class="sig-sub">{{ assinatura_gestor.carimbo_linha2 }}</div>{% endif %}
+            {% else %}
             <div class="sig-title">Recursos Humanos / Chefia</div>
-            <div class="sig-sub">SEME - Valença do Piauí</div>
+            <div class="sig-sub">{{ j.funcionario.secretaria.nome if (j.funcionario and j.funcionario.secretaria) else 'Gestoor 360' }}</div>
+            {% endif %}
         </div>
     </div>
 

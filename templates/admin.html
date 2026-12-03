@@ -916,320 +916,681 @@
                 </div>
             </div>
 
-            <div id="config" class="tab-content">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {% if has_perm('manage_secretarias') %}
-                    <div
-                        class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="font-bold text-gray-800 dark:text-white">Secretarias (Multi-Pasta)</h3><button
-                                onclick="document.getElementById('formSec').classList.toggle('hidden')"
-                                class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600">Nova</button>
+            <div id="config" class="tab-content space-y-8">
+                <!-- ==================== BLOCO A: CADASTROS GERAIS DO MUNICÍPIO ==================== -->
+                <div>
+                    <div class="mb-3 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-extrabold uppercase tracking-wider text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                                <i class="ph-fill ph-buildings text-emerald-700"></i> Cadastros Gerais do Município
+                            </h2>
+                            <p class="text-xs text-gray-500">Secretarias, Padrinhos e Usuários com 5 níveis de acesso</p>
                         </div>
-                        <form method="POST" id="formSec" class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700 space-y-2">
-                            <input type="hidden" name="create_secretaria" value="1">
-                            <input type="text" name="nome_secretaria"
-                                class="w-full border p-2 rounded uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Nome da Secretaria" required>
-                            <input type="text" name="sigla_secretaria" maxlength="20"
-                                class="w-full border p-2 rounded uppercase text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Sigla (ex: SEME, SMS, SMAS)">
-                            <input type="text" name="secretario_nome"
-                                class="w-full border p-2 rounded uppercase text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Nome do(a) Secretário(a) (opcional)">
-                            <button class="w-full bg-black text-white text-xs py-2 rounded font-bold dark:bg-blue-600">Salvar</button>
-                        </form>
-                        <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
-                            {% for sec in secretarias %}
-                            <li class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700">
-                                <div class="min-w-0 pr-2">
-                                    <span class="font-bold block truncate">{{ sec.nome }} {% if sec.sigla %}<span class="text-[10px] text-indigo-600 dark:text-indigo-400">({{ sec.sigla }})</span>{% endif %}</span>
-                                    <span class="text-[10px] text-gray-400 block truncate">{{ sec.secretario_nome or 'Secretário não configurado' }}</span>
-                                </div>
-                                <div class="flex items-center gap-1 flex-shrink-0">
-                                    <button type="button"
-                                        onclick='abrirModalEditarSecretaria({{ sec.id }}, {{ sec.nome|tojson }}, {{ (sec.sigla or "")|tojson }}, {{ (sec.cnpj or "")|tojson }}, {{ (sec.endereco or "")|tojson }}, {{ (sec.telefone or "")|tojson }}, {{ (sec.email or "")|tojson }}, {{ (sec.secretario_nome or "")|tojson }}, {{ (sec.secretario_cargo or "")|tojson }}, {{ (sec.secretario_cpf or "")|tojson }}, {{ (sec.secretario_portaria or "")|tojson }}, {{ sec.teto_comissionados or 0 }}, {{ sec.teto_folha_mensal or 0 }})'
-                                        class="text-blue-500 hover:text-blue-700 p-1" title="Editar Perfil Institucional">
-                                        <i class="ph ph-pencil-simple"></i>
-                                    </button>
-                                    {% if has_perm('delete_permanently') %}
-                                    <button onclick="confirmAction('{{ url_for('delete_secretaria', sec_id=sec.id) }}', 'Excluir Secretaria', 'Tem certeza? Só é possível excluir secretarias sem vínculos.')"
-                                        class="text-red-500 hover:text-red-700 p-1"><i class="ph ph-trash"></i></button>
-                                    {% endif %}
-                                </div>
-                            </li>
-                            {% endfor %}
-                        </ul>
                     </div>
-                    {% endif %}
-
-                    {% if has_perm('manage_funcoes') %}
-                    <div
-                        class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="font-bold text-gray-800 dark:text-white">Funções</h3><button
-                                onclick="document.getElementById('formFuncao').classList.toggle('hidden')"
-                                class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600">Nova</button>
-                        </div>
-                        <form method="POST" id="formFuncao"
-                            class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700"><input type="hidden"
-                                name="create_funcao" value="1"><input type="text" name="nome_funcao"
-                                class="w-full border p-2 rounded mb-2 uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Nome da Função" required><button
-                                class="w-full bg-black text-white text-xs py-2 rounded font-bold dark:bg-blue-600">Salvar</button>
-                        </form>
-                        <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
-                            {% for f in funcoes %}
-                            <li class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700">
-                                <span>{{ f.nome }}</span>
-                                <div class="flex items-center space-x-1">
-                                    {% if f.nome in ['PROFISSIONAL DE APOIO ESCOLAR (CUIDADOR)', 'PROFISSIONAL DE APOIO / CUIDADOR', 'PROFISSIONAL DE APOIO (CUIDADOR)'] %}
-                                        <span title="Função protegida do sistema (não pode ser alterada ou excluída)" class="text-[10px] font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-400 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                            <i class="ph ph-lock font-bold"></i> Protegida
-                                        </span>
-                                    {% else %}
-                                        <button onclick="abrirModalEditarFuncao({{ f.id }}, '{{ f.nome }}')" class="text-blue-500 hover:text-blue-700 p-1 transition" title="Editar Função">
-                                            <i class="ph ph-pencil text-base"></i>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {% if has_perm('manage_secretarias') %}
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-gray-800 dark:text-white">Secretarias (Multi-Pasta)</h3>
+                                <button onclick="document.getElementById('formSec').classList.toggle('hidden')"
+                                    class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600">Nova</button>
+                            </div>
+                            <form method="POST" id="formSec" class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700 space-y-2">
+                                <input type="hidden" name="create_secretaria" value="1">
+                                <input type="text" name="nome_secretaria"
+                                    class="w-full border p-2 rounded uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Nome da Secretaria" required>
+                                <input type="text" name="sigla_secretaria" maxlength="20"
+                                    class="w-full border p-2 rounded uppercase text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Sigla (ex: SEME, SMS, SMAS)">
+                                <input type="text" name="secretario_nome"
+                                    class="w-full border p-2 rounded uppercase text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Nome do(a) Secretário(a) (opcional)">
+                                <button class="w-full bg-black text-white text-xs py-2 rounded font-bold dark:bg-blue-600">Salvar</button>
+                            </form>
+                            <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
+                                {% for sec in secretarias %}
+                                <li class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700">
+                                    <div class="min-w-0 pr-2">
+                                        <span class="font-bold block truncate">{{ sec.nome }} {% if sec.sigla %}<span class="text-[10px] text-indigo-600 dark:text-indigo-400">({{ sec.sigla }})</span>{% endif %}</span>
+                                        <span class="text-[10px] text-gray-400 block truncate">{{ sec.secretario_nome or 'Secretário não configurado' }}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                        <button type="button"
+                                            onclick='abrirModalEditarSecretaria({{ sec.id }}, {{ sec.nome|tojson }}, {{ (sec.sigla or "")|tojson }}, {{ (sec.cnpj or "")|tojson }}, {{ (sec.endereco or "")|tojson }}, {{ (sec.telefone or "")|tojson }}, {{ (sec.email or "")|tojson }}, {{ (sec.secretario_nome or "")|tojson }}, {{ (sec.secretario_cargo or "")|tojson }}, {{ (sec.secretario_cpf or "")|tojson }}, {{ (sec.secretario_portaria or "")|tojson }}, {{ sec.teto_comissionados or 0 }}, {{ sec.teto_folha_mensal or 0 }})'
+                                            class="text-blue-500 hover:text-blue-700 p-1" title="Editar Perfil Institucional">
+                                            <i class="ph ph-pencil-simple"></i>
                                         </button>
                                         {% if has_perm('delete_permanently') %}
-                                        <button onclick="confirmAction('{{ url_for('delete_funcao', id=f.id) }}', 'Excluir Função', 'Tem certeza? Verifique se não há servidores com esta função.')" class="text-red-500 hover:text-red-700 p-1 transition" title="Excluir Função">
-                                            <i class="ph ph-trash text-base"></i>
-                                        </button>
+                                        <button onclick="confirmAction('{{ url_for('delete_secretaria', sec_id=sec.id) }}', 'Excluir Secretaria', 'Tem certeza? Só é possível excluir secretarias sem vínculos.')"
+                                            class="text-red-500 hover:text-red-700 p-1"><i class="ph ph-trash"></i></button>
                                         {% endif %}
-                                    {% endif %}
-                                </div>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                    {% endif %}
-
-                    {% if has_perm('manage_locais') %}
-                    <div
-                        class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="font-bold text-gray-800 dark:text-white">Locais de Trabalho</h3>
-                            <button onclick="document.getElementById('formLocal').classList.toggle('hidden')"
-                                class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600 hover:bg-gray-800 transition">Novo</button>
+                                    </div>
+                                </li>
+                                {% endfor %}
+                            </ul>
                         </div>
+                        {% endif %}
 
-                        <form method="POST" id="formLocal"
-                            class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700 space-y-3">
-                            <input type="hidden" name="create_local" value="1">
+                        {% if has_perm('manage_padrinhos') %}
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold text-gray-800 dark:text-white">Padrinhos (Indicadores)</h3>
+                                <button onclick="document.getElementById('formPadrinho').classList.toggle('hidden')"
+                                    class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600">Novo</button>
+                            </div>
+                            <form method="POST" id="formPadrinho" class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700">
+                                <input type="hidden" name="create_padrinho" value="1">
+                                <input type="text" name="nome_padrinho"
+                                    class="w-full border p-2 rounded mb-2 uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Nome do Padrinho" required>
+                                <button class="w-full bg-black text-white text-xs py-2 rounded font-bold dark:bg-blue-600">Salvar</button>
+                            </form>
+                            <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
+                                {% for p in padrinhos %}
+                                <li class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700">
+                                    <span>{{ p.nome }}</span>
+                                    {% if has_perm('delete_permanently') %}
+                                    <button onclick="confirmAction('{{ url_for('delete_padrinho', id=p.id) }}', 'Excluir Padrinho', 'Tem certeza? Verifique se não há servidores indicados por ele.')"
+                                        class="text-red-500 hover:text-red-700"><i class="ph ph-trash"></i></button>
+                                    {% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
 
-                            <div>
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1 dark:text-gray-400 tracking-widest">Nome do Local</label>
-                                <input type="text" name="nome_local"
-                                    class="w-full border border-gray-200 p-2 rounded-lg uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white outline-none focus:border-blue-500"
-                                    placeholder="Ex: Escola / UBS / CRAS / Sede" required>
+                        {% if has_perm('manage_users') %}
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700 md:col-span-2 lg:col-span-1">
+                            <div class="flex justify-between items-center mb-4">
+                                <div>
+                                    <h3 class="font-bold text-gray-800 dark:text-white">Usuários & RBAC</h3>
+                                    <p class="text-[11px] text-gray-400">5 níveis de acesso</p>
+                                </div>
+                                <button onclick="document.getElementById('formUser').classList.toggle('hidden')"
+                                    class="text-xs bg-black text-white px-3 py-1.5 rounded-lg font-bold dark:bg-blue-600">Novo</button>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1 dark:text-gray-400">Tipo Unidade</label>
-                                    <select name="tipo_unidade" class="w-full border border-gray-200 p-2 rounded-lg text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white">
-                                        <option value="UNIDADE">Unidade / Setor</option>
-                                        <option value="ESCOLA">Escola</option>
-                                        <option value="UBS">UBS / Posto Saúde</option>
-                                        <option value="HOSPITAL">Hospital / UPA</option>
-                                        <option value="CRAS">CRAS / CREAS</option>
-                                        <option value="SEDE">Sede Secretaria</option>
-                                    </select>
-                                </div>
-                                {% if is_global_scope %}
-                                <div>
-                                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1 dark:text-gray-400">Secretaria</label>
-                                    <select name="secretaria_id" class="w-full border border-gray-200 p-2 rounded-lg text-xs dark:bg-gray-600 dark:border-gray-500 dark:text-white" required>
-                                        {% for sec in secretarias %}
-                                        <option value="{{ sec.id }}">{{ sec.sigla or sec.nome }}</option>
+                            <form method="POST" id="formUser"
+                                class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700 grid grid-cols-1 gap-2.5">
+                                <input type="hidden" name="create_user" value="1">
+                                <input type="text" name="username"
+                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Login (ex: sec.saude)" required>
+                                <input type="text" name="nome_completo"
+                                    class="w-full border p-2 rounded uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Nome Completo">
+                                <input type="password" name="password" minlength="8"
+                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="Senha forte (mín. 8 chars, letra+número)" required>
+                                <input type="email" name="email"
+                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
+                                    placeholder="E-mail (opcional)">
+
+                                <select name="role" id="create_user_role" onchange="toggleUnidadeCreateUser(this.value)"
+                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white" required>
+                                    <option value="" disabled selected>Selecione o Nível de Acesso...</option>
+                                    {% if has_perm('delete_permanently') %}
+                                    <option value="super_admin">1. Super Admin (TI / Desenvolvedor — Acesso Total + Excluir)</option>
+                                    {% endif %}
+                                    <option value="prefeito">2. Prefeito Gestor (Acesso a Tudo — Sem Excluir)</option>
+                                    <option value="estrategia_eleitoral">3. Coordenação Estratégica (Só Eleitoral)</option>
+                                    <option value="secretario">4. Secretário(a) (Todos os Módulos na Pasta — Sem Excluir)</option>
+                                    <option value="rh_secretaria">5. RH Secretaria (RH + Relatórios sem Indicações — Sem Excluir)</option>
+                                </select>
+
+                                <select name="secretaria_id"
+                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white">
+                                    <option value="">Secretaria (Obrigatório p/ perfis locais)</option>
+                                    {% for sec in secretarias %}
+                                    <option value="{{ sec.id }}">{{ sec.nome }}</option>
+                                    {% endfor %}
+                                </select>
+
+                                <div id="box_create_user_unidade" class="hidden">
+                                    <select name="local_trabalho_id"
+                                        class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white">
+                                        <option value="">Selecione a Unidade de Trabalho...</option>
+                                        {% for l in locais_trabalho %}
+                                        <option value="{{ l.id }}">{{ l.nome }} ({{ l.secretaria.sigla or l.secretaria.nome if l.secretaria else '-' }})</option>
                                         {% endfor %}
                                     </select>
                                 </div>
-                                {% endif %}
-                            </div>
 
-                            <div class="bg-white border border-gray-200 rounded-xl p-3 shadow-sm relative overflow-hidden dark:bg-gray-800 dark:border-gray-600">
-                                <div class="flex items-center justify-between mb-3">
-                                    <div class="flex items-center gap-2">
-                                        <i class="ph ph-map-pin-line text-blue-500 text-lg"></i>
-                                        <h4 class="text-xs font-bold text-gray-800 dark:text-white">Georreferenciamento</h4>
+                                <button class="w-full bg-black text-white text-xs font-bold py-2.5 rounded-lg dark:bg-blue-600">Criar Usuário</button>
+                            </form>
+
+                            <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
+                                {% for u in users %}
+                                <li class="flex justify-between items-center text-sm p-2.5 hover:bg-gray-50 rounded-xl dark:text-gray-300 dark:hover:bg-gray-700 border border-gray-100 dark:border-gray-700">
+                                    <div class="min-w-0 pr-2">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-bold">{{ u.username }}</span>
+                                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ u.role_label }}</span>
+                                            {% if u.ativo is sameas false %}
+                                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">INATIVO</span>
+                                            {% elif u.bloqueado_ate %}
+                                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">BLOQUEADO</span>
+                                            {% endif %}
+                                        </div>
+                                        <span class="text-[11px] text-gray-500 dark:text-gray-400 block truncate">
+                                            {{ u.secretaria.nome if u.secretaria else 'ACESSO GLOBAL' }}
+                                            {% if u.local_trabalho %} • {{ u.local_trabalho.nome }}{% endif %}
+                                        </span>
                                     </div>
-                                    <button type="button" onclick="capturarCoordenadasAdmin(this)"
-                                        class="text-[10px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-lg transition-colors flex items-center gap-1 dark:bg-blue-900/30 dark:text-blue-400">
-                                        <i class="ph ph-crosshair"></i> Pegar meu local atual
-                                    </button>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-3 mb-3">
-                                    <div>
-                                        <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Latitude</label>
-                                        <input type="text" name="latitude" id="inputLat" placeholder="-6.234567"
-                                            class="w-full border border-gray-200 p-2 rounded-lg text-sm font-mono dark:bg-gray-700 dark:border-gray-500 dark:text-white outline-none focus:border-blue-500">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Longitude</label>
-                                        <input type="text" name="longitude" id="inputLng" placeholder="-41.765432"
-                                            class="w-full border border-gray-200 p-2 rounded-lg text-sm font-mono dark:bg-gray-700 dark:border-gray-500 dark:text-white outline-none focus:border-blue-500">
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex justify-between">Raio de Tolerância (Metros) <span class="text-blue-500">Padrão: 50m</span></label>
-                                    <input type="number" name="raio_permitido" value="50" min="10" max="1000"
-                                        class="w-full border border-gray-200 p-2 rounded-lg text-sm font-bold dark:bg-gray-700 dark:border-gray-500 dark:text-white outline-none focus:border-blue-500">
-                                </div>
-                            </div>
-
-                            <button class="w-full bg-black text-white text-xs font-bold py-2.5 rounded-lg dark:bg-blue-600 hover:bg-gray-800 transition">Salvar Local</button>
-                        </form>
-
-                        <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
-                            {% for l in locais_trabalho %}
-                            <li class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700 border border-transparent hover:border-gray-100 dark:hover:border-gray-600 transition">
-                                <div class="flex flex-col min-w-0 pr-2">
-                                    <span class="font-bold truncate">{{ l.nome }}</span>
-                                    <span class="text-[9px] text-gray-400 uppercase tracking-tighter">
-                                        {{ l.secretaria.sigla or l.secretaria.nome if l.secretaria else 'Sem Secretaria' }} • {{ l.tipo_unidade or 'UNIDADE' }}
-                                        {% if l.latitude %} • <span class="text-blue-500 font-bold">GPS ({{ l.raio_permitido }}m)</span>{% endif %}
-                                    </span>
-                                </div>
-                                <div class="flex gap-1 flex-shrink-0">
-                                    <button onclick='abrirModalEditarLocal({{ l.id }}, {{ l.nome|tojson }}, {{ (l.latitude or "")|tojson }}, {{ (l.longitude or "")|tojson }}, {{ l.raio_permitido or 50 }}, {{ (l.secretaria_id or "")|tojson }}, {{ (l.tipo_unidade or "UNIDADE")|tojson }})'
-                                        class="text-blue-500 hover:text-blue-700 p-1.5 bg-blue-50 rounded-lg dark:bg-blue-900/30 transition"><i class="ph ph-pencil-simple"></i></button>
-                                    {% if has_perm('delete_permanently') %}
-                                    <button onclick="confirmAction('{{ url_for('delete_local', id=l.id) }}', 'Excluir Local', 'Tem certeza? Verifique se não há servidores neste local.')"
-                                        class="text-red-500 hover:text-red-700 p-1.5 bg-red-50 rounded-lg dark:bg-red-900/30 transition"><i class="ph ph-trash"></i></button>
-                                    {% endif %}
-                                </div>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </div>
-                    {% endif %}
-
-                    {% if has_perm('manage_padrinhos') %}
-                    <div
-                        class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="font-bold text-gray-800 dark:text-white">Padrinhos (Indicadores)</h3><button
-                                onclick="document.getElementById('formPadrinho').classList.toggle('hidden')"
-                                class="text-xs bg-black text-white px-2.5 py-1 rounded-lg dark:bg-blue-600">Novo</button>
-                        </div>
-                        <form method="POST" id="formPadrinho"
-                            class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700"><input type="hidden"
-                                name="create_padrinho" value="1"><input type="text" name="nome_padrinho"
-                                class="w-full border p-2 rounded mb-2 uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Nome do Padrinho" required><button
-                                class="w-full bg-black text-white text-xs py-2 rounded font-bold dark:bg-blue-600">Salvar</button>
-                        </form>
-                        <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">{% for p in padrinhos %}<li
-                                class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded dark:text-gray-300 dark:hover:bg-gray-700">
-                                <span>{{ p.nome }}</span>{% if has_perm('delete_permanently') %}<button
-                                    onclick="confirmAction('{{ url_for('delete_padrinho', id=p.id) }}', 'Excluir Padrinho', 'Tem certeza? Verifique se não há servidores indicados por ele.')"
-                                    class="text-red-500 hover:text-red-700"><i class="ph ph-trash"></i></button>{% endif %}
-                            </li>{%
-                            endfor %}</ul>
-                    </div>
-                    {% endif %}
-
-                    {% if has_perm('manage_users') %}
-                    <div
-                        class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-800 dark:border-gray-700 md:col-span-2">
-                        <div class="flex justify-between items-center mb-4">
-                            <div>
-                                <h3 class="font-bold text-gray-800 dark:text-white">Usuários & 5 Níveis de Acesso (RBAC)</h3>
-                                <p class="text-[11px] text-gray-400">Controle isolado por secretaria, unidade e papel institucional</p>
-                            </div>
-                            <button onclick="document.getElementById('formUser').classList.toggle('hidden')"
-                                class="text-xs bg-black text-white px-3 py-1.5 rounded-lg font-bold dark:bg-blue-600">Novo Usuário</button>
-                        </div>
-
-                        <form method="POST" id="formUser"
-                            class="hidden mb-4 bg-gray-50 p-4 rounded-xl dark:bg-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <input type="hidden" name="create_user" value="1">
-                            <input type="text" name="username"
-                                class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Login (ex: sec.saude)" required>
-                            <input type="text" name="nome_completo"
-                                class="w-full border p-2 rounded uppercase text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Nome Completo">
-                            <input type="password" name="password" minlength="8"
-                                class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="Senha forte (mín. 8 chars, letra+número)" required>
-                            <input type="email" name="email"
-                                class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
-                                placeholder="E-mail (opcional)">
-
-                            <select name="role" id="create_user_role" onchange="toggleUnidadeCreateUser(this.value)"
-                                class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white" required>
-                                <option value="" disabled selected>Selecione o Nível de Acesso...</option>
-                                {% if has_perm('delete_permanently') %}
-                                <option value="super_admin">1. Super Admin (TI / Desenvolvedor — Acesso Total + Excluir)</option>
-                                {% endif %}
-                                <option value="prefeito">2. Prefeito Gestor (Acesso a Tudo — Sem Excluir)</option>
-                                <option value="estrategia_eleitoral">3. Coordenação Estratégica (Só Eleitoral)</option>
-                                <option value="secretario">4. Secretário(a) (Todos os Módulos na Pasta — Sem Excluir)</option>
-                                <option value="rh_secretaria">5. RH Secretaria (RH + Relatórios sem Indicações — Sem Excluir)</option>
-                            </select>
-
-                            <select name="secretaria_id"
-                                class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white">
-                                <option value="">Secretaria (Obrigatório p/ perfis locais)</option>
-                                {% for sec in secretarias %}
-                                <option value="{{ sec.id }}">{{ sec.nome }}</option>
-                                {% endfor %}
-                            </select>
-
-                            <div id="box_create_user_unidade" class="hidden sm:col-span-2">
-                                <select name="local_trabalho_id"
-                                    class="w-full border p-2 rounded text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white">
-                                    <option value="">Selecione a Unidade de Trabalho (Chefe de Unidade)...</option>
-                                    {% for l in locais_trabalho %}
-                                    <option value="{{ l.id }}">{{ l.nome }} ({{ l.secretaria.sigla or l.secretaria.nome if l.secretaria else '-' }})</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-
-                            <button class="sm:col-span-2 w-full bg-black text-white text-xs font-bold py-2.5 rounded-lg dark:bg-blue-600">Criar Usuário</button>
-                        </form>
-
-                        <ul class="space-y-2 max-h-72 overflow-y-auto menu-scroll">
-                            {% for u in users %}
-                            <li class="flex justify-between items-center text-sm p-2.5 hover:bg-gray-50 rounded-xl dark:text-gray-300 dark:hover:bg-gray-700 border border-gray-100 dark:border-gray-700">
-                                <div>
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-bold">{{ u.username }}</span>
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ u.role_label }}</span>
-                                        {% if u.ativo is sameas false %}
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">INATIVO</span>
-                                        {% elif u.bloqueado_ate %}
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">BLOQUEADO</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        {% if u.bloqueado_ate or (u.ativo is sameas false) %}
+                                        <form method="POST" action="{{ url_for('desbloquear_usuario', user_id=u.id) }}" class="inline">
+                                            <button type="submit" class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-100 text-emerald-700 hover:bg-emerald-200">Desbloquear</button>
+                                        </form>
+                                        {% endif %}
+                                        <button onclick='openEditUserModal({{ u.id }}, {{ u.username|tojson }}, {{ u.normalized_role|tojson }}, {{ (u.secretaria_id or "")|tojson }}, {{ (u.local_trabalho_id or "")|tojson }}, {{ (u.nome_completo or "")|tojson }}, {{ (u.email or "")|tojson }}, {{ "true" if (u.ativo is not sameas false) else "false" }})'
+                                            class="text-blue-500 hover:text-blue-700 p-1" title="Editar"><i class="ph ph-pencil-simple text-base"></i></button>
+                                        {% if has_perm('delete_permanently') and u.username != 'admin' %}
+                                        <button onclick="confirmAction('{{ url_for('delete_user', user_id=u.id) }}', 'Excluir Usuário', 'Tem certeza que deseja excluir este usuário?')"
+                                            class="text-red-500 hover:text-red-700 p-1" title="Excluir"><i class="ph ph-trash text-base"></i></button>
                                         {% endif %}
                                     </div>
-                                    <span class="text-xs text-gray-500 dark:text-gray-400">
-                                        {{ u.secretaria.nome if u.secretaria else 'ACESSO GLOBAL' }}
-                                        {% if u.local_trabalho %} • {{ u.local_trabalho.nome }}{% endif %}
-                                    </span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- ==================== BLOCO B: CENTRAL ESTRUTURADA POR SECRETARIA ==================== -->
+                {% if secretarias and (has_perm('manage_funcoes') or has_perm('manage_locais') or has_perm('manage_gestor_secretaria') or has_perm('manage_modelo_contrato')) %}
+                <section class="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-200/80 dark:border-gray-700 overflow-hidden">
+                    <!-- Topo Verde Institucional com Seletor de Secretaria -->
+                    <div class="bg-gradient-to-r from-[#0B3D2E] to-[#14532D] p-5 sm:p-6 text-white space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#FACC15]">Organização por Pasta</span>
+                                <h2 class="text-lg font-extrabold tracking-tight mt-0.5 flex items-center gap-2">
+                                    <span>Configurações da Secretaria:</span>
+                                    <span id="cfgSecTituloAtiva" class="text-[#FACC15]">Carregando...</span>
+                                </h2>
+                                <p class="text-xs text-emerald-100/85 mt-0.5">Gerencie separadamente o Gestor/Assinatura, Funções, Locais de Trabalho e Modelo de Contrato desta pasta.</p>
+                            </div>
+                            <span id="cfgSecLoading" class="hidden text-xs font-bold text-[#FACC15] flex items-center gap-1.5">
+                                <i class="ph ph-spinner-gap animate-spin text-base"></i> Carregando...
+                            </span>
+                        </div>
+
+                        {% if secretarias|length > 1 %}
+                        <div class="flex flex-wrap items-center gap-2">
+                            {% for sec in secretarias %}
+                            <button type="button" data-sec-id="{{ sec.id }}"
+                                    onclick="ConfigSecretaria.selecionarSecretariaConfig({{ sec.id }})"
+                                    class="sec-selector-pill px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 text-emerald-100 hover:bg-white/20 transition whitespace-nowrap">
+                                {{ sec.sigla or sec.nome }}
+                            </button>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Barra de 4 Sub-Abas -->
+                    <div class="px-5 sm:px-6 pt-4 pb-3 border-b border-gray-100 dark:border-gray-700 flex flex-wrap items-center gap-2">
+                        <button type="button" id="secTabBtn_gestor" onclick="ConfigSecretaria.trocarSubAbaSecretaria('gestor')"
+                                class="sec-subtab-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0B3D2E] text-white shadow-sm transition flex items-center gap-1.5">
+                            <i class="ph-fill ph-user-circle-check text-base"></i>
+                            <span>Gestor / Secretário & Assinatura</span>
+                        </button>
+                        {% if has_perm('manage_funcoes') %}
+                        <button type="button" id="secTabBtn_funcoes" onclick="ConfigSecretaria.trocarSubAbaSecretaria('funcoes')"
+                                class="sec-subtab-btn px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 transition flex items-center gap-1.5">
+                            <i class="ph-bold ph-briefcase text-base"></i>
+                            <span>Funções</span>
+                            <span id="badgeQtdFuncoesSec" class="px-1.5 py-0.5 rounded-full bg-white/80 text-[#0B3D2E] text-[10px] font-extrabold">0</span>
+                        </button>
+                        {% endif %}
+                        {% if has_perm('manage_locais') %}
+                        <button type="button" id="secTabBtn_locais" onclick="ConfigSecretaria.trocarSubAbaSecretaria('locais')"
+                                class="sec-subtab-btn px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 transition flex items-center gap-1.5">
+                            <i class="ph-bold ph-map-pin text-base"></i>
+                            <span>Locais de Trabalho</span>
+                            <span id="badgeQtdLocaisSec" class="px-1.5 py-0.5 rounded-full bg-white/80 text-[#0B3D2E] text-[10px] font-extrabold">0</span>
+                        </button>
+                        {% endif %}
+                        <button type="button" id="secTabBtn_contrato" onclick="ConfigSecretaria.trocarSubAbaSecretaria('contrato')"
+                                class="sec-subtab-btn px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 transition flex items-center gap-1.5">
+                            <i class="ph-bold ph-file-doc text-base"></i>
+                            <span>Modelo de Contrato</span>
+                        </button>
+                    </div>
+
+                    <div class="p-5 sm:p-6">
+                        <!-- ==================== SUB-ABA 1: GESTOR / SECRETÁRIO & ASSINATURA ==================== -->
+                        <div id="secPane_gestor" class="space-y-6">
+                            <form id="formGestorSecretaria" method="POST" enctype="multipart/form-data" class="space-y-6">
+                                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <!-- Coluna 1 & 2: Dados Civis + Ato de Nomeação -->
+                                    <div class="lg:col-span-2 space-y-5">
+                                        <div>
+                                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 mb-3 flex items-center gap-1.5">
+                                                <i class="ph-bold ph-identification-card"></i> 1. Identificação Civil do(a) Secretário(a) / Gestor(a)
+                                            </h4>
+                                            <div class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                                                <div class="sm:col-span-1">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Tratamento</label>
+                                                    <select name="tratamento" id="g_tratamento" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs font-bold">
+                                                        <option value="Sr.">Sr.</option>
+                                                        <option value="Sr.ª">Sr.ª</option>
+                                                        <option value="Sr.(a)">Sr.(a)</option>
+                                                        <option value="Dr.">Dr.</option>
+                                                        <option value="Dr.ª">Dr.ª</option>
+                                                        <option value="Prof.">Prof.</option>
+                                                        <option value="Prof.ª">Prof.ª</option>
+                                                    </select>
+                                                </div>
+                                                <div class="sm:col-span-5">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Nome Completo do(a) Gestor(a) *</label>
+                                                    <input type="text" name="nome_completo" id="g_nome_completo" required
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs font-bold uppercase">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">CPF</label>
+                                                    <input type="text" name="cpf" id="g_cpf" placeholder="000.000.000-00"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">RG</label>
+                                                    <input type="text" name="rg" id="g_rg" placeholder="Nº RG"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Órgão Emissor</label>
+                                                    <input type="text" name="orgao_emissor_rg" id="g_orgao_emissor_rg" placeholder="SSP/PI"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs uppercase">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Nacionalidade</label>
+                                                    <input type="text" name="nacionalidade" id="g_nacionalidade" value="brasileiro(a)"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Estado Civil</label>
+                                                    <input type="text" name="estado_civil" id="g_estado_civil" placeholder="Casado(a), Solteiro(a)..."
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Formação / Profissão</label>
+                                                    <input type="text" name="profissao_formacao" id="g_profissao_formacao" placeholder="Ex.: Pedagoga, Médico..."
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-3">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Endereço Completo (p/ Contratos)</label>
+                                                    <input type="text" name="endereco" id="g_endereco" placeholder="Rua, nº, Bairro, Cidade-UF"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-1">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Telefone</label>
+                                                    <input type="text" name="telefone" id="g_telefone" placeholder="(89) 9..."
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">E-mail Institucional</label>
+                                                    <input type="email" name="email" id="g_email" placeholder="secretario@prefeitura.gov.br"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="pt-4 border-t border-gray-100 dark:border-gray-700">
+                                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 mb-3 flex items-center gap-1.5">
+                                                <i class="ph-bold ph-seal-check"></i> 2. Ato Oficial de Nomeação (Decreto / Portaria)
+                                            </h4>
+                                            <div class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                                                <div class="sm:col-span-4">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Cargo Oficial *</label>
+                                                    <input type="text" name="cargo_oficial" id="g_cargo_oficial" required
+                                                           placeholder="Ex.: Secretária Municipal de Educação"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs font-bold">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Tipo do Ato</label>
+                                                    <select name="tipo_ato_nomeacao" id="g_tipo_ato_nomeacao" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs font-bold">
+                                                        <option value="DECRETO">Decreto</option>
+                                                        <option value="PORTARIA">Portaria</option>
+                                                        <option value="ATO">Ato Administrativo</option>
+                                                    </select>
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Número do Ato</label>
+                                                    <input type="text" name="numero_ato_nomeacao" id="g_numero_ato_nomeacao" placeholder="Ex.: 012/2025"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs font-bold">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Data de Nomeação</label>
+                                                    <input type="date" name="data_nomeacao" id="g_data_nomeacao"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Data de Posse</label>
+                                                    <input type="date" name="data_posse" id="g_data_posse"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-3">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Referência no Diário Oficial (DOM)</label>
+                                                    <input type="text" name="diario_oficial_ref" id="g_diario_oficial_ref" placeholder="Ex.: DOM-PI Ed. nº 4521"
+                                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2 rounded-xl text-xs">
+                                                </div>
+                                                <div class="sm:col-span-3">
+                                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">PDF/Foto da Portaria ou Decreto (até 4 MB)</label>
+                                                    <input type="file" name="anexo_ato_file" accept=".pdf,.png,.jpg,.jpeg,.webp"
+                                                           class="w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-800 file:font-bold">
+                                                    <div id="boxAtoAnexadoAtual" class="hidden mt-1"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Coluna 3: Assinatura Digitalizada & Carimbo nos Relatórios -->
+                                    <div class="bg-gray-50 dark:bg-gray-700/40 rounded-2xl p-4 border border-gray-200/80 dark:border-gray-600 space-y-4">
+                                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
+                                            <i class="ph-bold ph-signature"></i> 3. Assinatura & Carimbo Oficial
+                                        </h4>
+
+                                        <!-- Prévia ao vivo do bloco que sairá nos relatórios -->
+                                        <div class="bg-white rounded-xl p-4 border border-gray-200 text-center space-y-1">
+                                            <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400 mb-2">Prévia nos Relatórios e Contratos</p>
+                                            <img id="previewAssinaturaGestor" src="" alt="Assinatura" class="hidden max-h-16 max-w-[200px] mx-auto object-contain mb-[-4px]">
+                                            <p id="msgSemAssinaturaGestor" class="text-[11px] text-gray-400 italic py-3">Nenhuma imagem de assinatura enviada</p>
+                                            <div class="border-t border-gray-800 w-4/5 mx-auto pt-1.5">
+                                                <p id="previewCarimboNome" class="text-xs font-extrabold text-gray-900">Nome do(a) Secretário(a)</p>
+                                                <p id="previewCarimboL1" class="text-[10px] font-semibold text-gray-700">Cargo Oficial</p>
+                                                <p id="previewCarimboL2" class="text-[9.5px] text-gray-500">Decreto / Portaria</p>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Upload da Assinatura (PNG transparente / JPG)</label>
+                                            <input type="file" name="assinatura_file" accept=".png,.jpg,.jpeg,.webp"
+                                                   class="w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0B3D2E] file:text-[#FACC15] file:font-bold">
+                                            <label class="inline-flex items-center gap-1.5 text-[11px] text-rose-600 mt-1.5 cursor-pointer">
+                                                <input type="checkbox" name="remover_assinatura" id="g_remover_assinatura" value="1">
+                                                <span>Remover assinatura salva</span>
+                                            </label>
+                                        </div>
+
+                                        <div class="space-y-2">
+                                            <div>
+                                                <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Linha 1 do Carimbo (opcional)</label>
+                                                <input type="text" name="carimbo_linha1" id="g_carimbo_linha1" placeholder="Padrão: Cargo Oficial"
+                                                       class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl text-xs">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Linha 2 do Carimbo (opcional)</label>
+                                                <input type="text" name="carimbo_linha2" id="g_carimbo_linha2" placeholder="Padrão: Decreto/Portaria"
+                                                       class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl text-xs">
+                                            </div>
+                                        </div>
+
+                                        <div class="space-y-2 pt-2 border-t border-gray-200 dark:border-gray-600 text-xs">
+                                            <label class="flex items-center gap-2 cursor-pointer">
+                                                <input type="checkbox" name="usar_em_relatorios" id="g_usar_em_relatorios" value="1" checked class="rounded text-emerald-700">
+                                                <span class="font-semibold text-gray-700 dark:text-gray-200">Exibir assinatura nos relatórios</span>
+                                            </label>
+                                            <label class="flex items-center gap-2 cursor-pointer">
+                                                <input type="checkbox" name="usar_em_contratos" id="g_usar_em_contratos" value="1" checked class="rounded text-emerald-700">
+                                                <span class="font-semibold text-gray-700 dark:text-gray-200">Aplicar assinatura nos contratos</span>
+                                            </label>
+                                        </div>
+
+                                        <div class="pt-2 border-t border-gray-200 dark:border-gray-600">
+                                            <label class="flex items-center gap-2 cursor-pointer text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                                                <input type="checkbox" name="substituir_gestor" id="g_substituir_gestor" value="1"
+                                                       onchange="document.getElementById('boxSubstituirGestorCampos').classList.toggle('hidden', !this.checked)">
+                                                <span>Troca de Secretário (arquivar anterior no histórico)</span>
+                                            </label>
+                                            <div id="boxSubstituirGestorCampos" class="hidden mt-2 space-y-2">
+                                                <input type="date" name="data_exoneracao_anterior" class="w-full border p-1.5 rounded-lg text-xs" title="Data de exoneração do anterior">
+                                                <input type="text" name="ato_exoneracao_anterior" placeholder="Ato de exoneração anterior (ex.: Decreto 05/2026)" class="w-full border p-1.5 rounded-lg text-xs">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if has_perm('manage_gestor_secretaria') %}
+                                <div class="flex justify-end">
+                                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-white text-xs font-extrabold shadow flex items-center gap-2 transition">
+                                        <i class="ph-bold ph-floppy-disk text-[#FACC15] text-base"></i>
+                                        <span>Salvar Dossiê do Gestor & Assinatura</span>
+                                    </button>
+                                </div>
+                                {% else %}
+                                <p class="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl">Somente Super Admin, Prefeito ou Secretário podem alterar os dados oficiais do Gestor.</p>
+                                {% endif %}
+                            </form>
+
+                            <!-- Histórico de Gestores Anteriores -->
+                            <div id="boxHistoricoGestores" class="hidden pt-4 border-t border-gray-100 dark:border-gray-700">
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-500 mb-2">Histórico de Gestores Anteriores desta Secretaria</h4>
+                                <div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700">
+                                    <table class="w-full text-xs">
+                                        <thead class="bg-gray-50 dark:bg-gray-700 text-[10px] uppercase text-gray-500">
+                                            <tr>
+                                                <th class="text-left px-3 py-2">Nome</th>
+                                                <th class="text-left px-3 py-2">Cargo</th>
+                                                <th class="text-left px-3 py-2">Ato Nomeação</th>
+                                                <th class="text-left px-3 py-2">Vigência</th>
+                                                <th class="text-right px-3 py-2">Ato</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyHistoricoGestores"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================== SUB-ABA 2: FUNÇÕES DA SECRETARIA ==================== -->
+                        {% if has_perm('manage_funcoes') %}
+                        <div id="secPane_funcoes" class="hidden space-y-4">
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <form method="POST" class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-2xl border border-gray-200/70 dark:border-gray-600 space-y-3 h-fit">
+                                    <h4 class="text-xs font-extrabold uppercase text-[#0B3D2E] dark:text-emerald-400">Nova Função nesta Secretaria</h4>
+                                    <input type="hidden" name="create_funcao" value="1">
+                                    <input type="hidden" name="secretaria_id" id="cfgFuncaoSecId" value="{{ sec_cfg_inicial or '' }}">
+                                    <input type="text" name="nome_funcao" required
+                                           placeholder="Ex.: PROFESSOR(A), MOTORISTA, ENFERMEIRO..."
+                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2.5 rounded-xl uppercase text-xs font-bold">
+                                    {% if is_global_scope %}
+                                    <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                                        <input type="checkbox" name="compartilhada" value="1" class="rounded text-indigo-600">
+                                        <span>Compartilhar função com todas as secretarias</span>
+                                    </label>
+                                    {% endif %}
+                                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-white text-xs font-extrabold transition">
+                                        Cadastrar Função
+                                    </button>
+                                </form>
+
+                                <div class="lg:col-span-2 space-y-3">
+                                    <input type="search" oninput="ConfigSecretaria.filtrarFuncoesSecretaria(this.value)"
+                                           placeholder="Buscar função cadastrada nesta secretaria..."
+                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 px-3.5 py-2 rounded-xl text-xs">
+                                    <ul id="listaFuncoesSecretaria" class="space-y-2 max-h-96 overflow-y-auto menu-scroll"></ul>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- ==================== SUB-ABA 3: LOCAIS DE TRABALHO DA SECRETARIA ==================== -->
+                        {% if has_perm('manage_locais') %}
+                        <div id="secPane_locais" class="hidden space-y-4">
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <form method="POST" id="formLocal" class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-2xl border border-gray-200/70 dark:border-gray-600 space-y-3 h-fit">
+                                    <h4 class="text-xs font-extrabold uppercase text-[#0B3D2E] dark:text-emerald-400">Novo Local nesta Secretaria</h4>
+                                    <input type="hidden" name="create_local" value="1">
+                                    <input type="hidden" name="secretaria_id" id="cfgLocalSecId" value="{{ sec_cfg_inicial or '' }}">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Nome do Local *</label>
+                                        <input type="text" name="nome_local" required placeholder="Ex.: Escola / UBS / CRAS / Sede"
+                                               class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl uppercase text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tipo de Unidade</label>
+                                        <select name="tipo_unidade" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl text-xs">
+                                            <option value="UNIDADE">Unidade / Setor</option>
+                                            <option value="ESCOLA">Escola</option>
+                                            <option value="UBS">UBS / Posto Saúde</option>
+                                            <option value="HOSPITAL">Hospital / UPA</option>
+                                            <option value="CRAS">CRAS / CREAS</option>
+                                            <option value="SEDE">Sede Secretaria</option>
+                                        </select>
+                                    </div>
+                                    <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl p-3 space-y-2.5">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-[11px] font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1"><i class="ph ph-map-pin-line text-blue-500"></i> GPS (Opcional)</span>
+                                            <button type="button" onclick="capturarCoordenadasAdmin(this)"
+                                                class="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">Pegar meu local</button>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <input type="text" name="latitude" id="inputLat" placeholder="Latitude" class="w-full border p-1.5 rounded-lg text-xs font-mono dark:bg-gray-700">
+                                            <input type="text" name="longitude" id="inputLng" placeholder="Longitude" class="w-full border p-1.5 rounded-lg text-xs font-mono dark:bg-gray-700">
+                                        </div>
+                                        <input type="number" name="raio_permitido" value="50" min="10" max="1000" placeholder="Raio (m)" class="w-full border p-1.5 rounded-lg text-xs font-bold dark:bg-gray-700">
+                                    </div>
+                                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-white text-xs font-extrabold transition">
+                                        Salvar Local
+                                    </button>
+                                </form>
+
+                                <div class="lg:col-span-2 space-y-3">
+                                    <input type="search" oninput="ConfigSecretaria.filtrarLocaisSecretaria(this.value)"
+                                           placeholder="Buscar local de trabalho nesta secretaria..."
+                                           class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 px-3.5 py-2 rounded-xl text-xs">
+                                    <ul id="listaLocaisSecretaria" class="space-y-2 max-h-96 overflow-y-auto menu-scroll"></ul>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- ==================== SUB-ABA 4: MODELO DE CONTRATO DA SECRETARIA ==================== -->
+                        <div id="secPane_contrato" class="hidden space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-700">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span id="badgeStatusModelo" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Padrão</span>
+                                    <span class="text-xs text-gray-500">Contratos antigos já assinados permanecem 100% preservados.</span>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    {% if u.bloqueado_ate or (u.ativo is sameas false) %}
-                                    <form method="POST" action="{{ url_for('desbloquear_usuario', user_id=u.id) }}" class="inline">
-                                        <button type="submit" class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-100 text-emerald-700 hover:bg-emerald-200" title="Desbloquear / Ativar Conta">Desbloquear</button>
+                                    <a id="btnPreviaModeloContrato" href="#" target="_blank"
+                                       class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-extrabold flex items-center gap-1.5">
+                                        <i class="ph-bold ph-eye"></i> Pré-visualizar Contrato
+                                    </a>
+                                    {% if has_perm('manage_modelo_contrato') %}
+                                    <form id="formRestaurarModelo" method="POST" onsubmit="return confirm('Restaurar o texto padrão oficial para esta secretaria?')" class="inline">
+                                        <button type="submit" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                                            Restaurar Padrão
+                                        </button>
                                     </form>
                                     {% endif %}
-                                    <button onclick='openEditUserModal({{ u.id }}, {{ u.username|tojson }}, {{ u.normalized_role|tojson }}, {{ (u.secretaria_id or "")|tojson }}, {{ (u.local_trabalho_id or "")|tojson }}, {{ (u.nome_completo or "")|tojson }}, {{ (u.email or "")|tojson }}, {{ "true" if (u.ativo is not sameas false) else "false" }})'
-                                        class="text-blue-500 hover:text-blue-700 p-1" title="Editar"><i class="ph ph-pencil-simple text-base"></i></button>
-                                    {% if has_perm('delete_permanently') and u.username != 'admin' %}
-                                    <button onclick="confirmAction('{{ url_for('delete_user', user_id=u.id) }}', 'Excluir Usuário', 'Tem certeza que deseja excluir este usuário?')"
-                                        class="text-red-500 hover:text-red-700 p-1" title="Excluir"><i class="ph ph-trash text-base"></i></button>
+                                </div>
+                            </div>
+
+                            <!-- Chips clicáveis de variáveis -->
+                            {% if has_perm('manage_modelo_contrato') %}
+                            <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 space-y-2">
+                                <p class="text-[11px] font-extrabold text-[#0B3D2E] dark:text-emerald-300 flex items-center gap-1.5">
+                                    <i class="ph-bold ph-cursor-click"></i> Clique em qualquer campo abaixo para inserir automaticamente no texto:
+                                </p>
+                                <div class="flex flex-wrap gap-1.5">
+                                    {% for v in variaveis_contrato %}
+                                    <button type="button" onclick="ConfigSecretaria.inserirVariavelNoEditor('{{ v.key }}')"
+                                            class="px-2.5 py-1 rounded-lg bg-white hover:bg-[#0B3D2E] text-[#0B3D2E] hover:text-[#FACC15] border border-emerald-200 text-[10.5px] font-bold transition shadow-2xs">
+                                        + {{ v.label }}
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <form id="formModeloContrato" method="POST" enctype="multipart/form-data"
+                                  onsubmit="ConfigSecretaria.sincronizarClausulasHidden()" class="space-y-4">
+                                <input type="hidden" name="clausulas_json" id="mc_clausulas_json">
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Título do Contrato</label>
+                                        <input type="text" name="titulo" id="mc_titulo" onfocus="ConfigSecretaria.marcarCampoFocado(this)"
+                                               {% if not has_perm('manage_modelo_contrato') %}readonly{% endif %}
+                                               class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2.5 rounded-xl text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Cidade/UF da Assinatura</label>
+                                        <input type="text" name="local_assinatura_cidade" id="mc_cidade" onfocus="ConfigSecretaria.marcarCampoFocado(this)"
+                                               {% if not has_perm('manage_modelo_contrato') %}readonly{% endif %}
+                                               placeholder="Ex.: Valença do Piauí/PI"
+                                               class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2.5 rounded-xl text-xs font-bold">
+                                    </div>
+                                </div>
+
+                                <!-- Timbre opcional da Secretaria -->
+                                <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-700/40 border border-gray-200/70 flex flex-wrap items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <img id="previewTimbreModelo" src="" alt="Timbre Secretaria" class="hidden h-10 w-auto object-contain rounded border bg-white p-1">
+                                        <span id="msgTimbrePadrao" class="text-xs text-gray-500">Usando o timbre padrão da Prefeitura (<code>static/timbre.jpg</code>).</span>
+                                    </div>
+                                    {% if has_perm('manage_modelo_contrato') %}
+                                    <div class="flex items-center gap-3 flex-wrap">
+                                        <input type="file" name="timbre_file" accept=".png,.jpg,.jpeg,.webp"
+                                               class="text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#0B3D2E] file:text-[#FACC15] file:font-bold">
+                                        <label class="inline-flex items-center gap-1 text-[11px] text-rose-600 cursor-pointer">
+                                            <input type="checkbox" name="remover_timbre" id="mc_remover_timbre" value="1"> Usar padrão
+                                        </label>
+                                    </div>
                                     {% endif %}
                                 </div>
-                            </li>
-                            {% endfor %}
-                        </ul>
+
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Ementa (Resumo Lateral da Página 1)</label>
+                                    <textarea name="ementa" id="mc_ementa" rows="2" onfocus="ConfigSecretaria.marcarCampoFocado(this)"
+                                              {% if not has_perm('manage_modelo_contrato') %}readonly{% endif %}
+                                              class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2.5 rounded-xl text-xs leading-relaxed"></textarea>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Preâmbulo / Qualificação das Partes</label>
+                                    <textarea name="preambulo" id="mc_preambulo" rows="4" onfocus="ConfigSecretaria.marcarCampoFocado(this)"
+                                              {% if not has_perm('manage_modelo_contrato') %}readonly{% endif %}
+                                              class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2.5 rounded-xl text-xs leading-relaxed"></textarea>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between">
+                                        <label class="text-xs font-extrabold uppercase text-[#0B3D2E] dark:text-emerald-400">Cláusulas do Contrato</label>
+                                        {% if has_perm('manage_modelo_contrato') %}
+                                        <button type="button" onclick="ConfigSecretaria.adicionarClausula()"
+                                                class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">
+                                            + Adicionar Cláusula
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                    <div id="mc_clausulas_list" class="space-y-3"></div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Texto do Extrato do Contrato (Página Final)</label>
+                                    <textarea name="extrato_texto" id="mc_extrato" rows="3" onfocus="ConfigSecretaria.marcarCampoFocado(this)"
+                                              {% if not has_perm('manage_modelo_contrato') %}readonly{% endif %}
+                                              class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 p-2.5 rounded-xl text-xs leading-relaxed"></textarea>
+                                </div>
+
+                                {% if has_perm('manage_modelo_contrato') %}
+                                <div class="flex justify-end pt-2">
+                                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-white text-xs font-extrabold shadow flex items-center gap-2 transition">
+                                        <i class="ph-bold ph-floppy-disk text-[#FACC15] text-base"></i>
+                                        <span>Salvar Modelo de Contrato da Secretaria</span>
+                                    </button>
+                                </div>
+                                {% endif %}
+                            </form>
+                        </div>
                     </div>
-                    {% endif %}
-                </div>
+                </section>
+                {% endif %}
             </div>
             {% endif %}
 
@@ -1271,6 +1632,10 @@
             </div>
         </div>
         <div id="pdf-table-container"></div>
+        {% if assinatura_relatorio_admin and assinatura_relatorio_admin.tem_gestor and assinatura_relatorio_admin.usar_em_relatorios %}
+        {% set assinatura_gestor = assinatura_relatorio_admin %}
+        {% include '_bloco_assinatura_secretaria.html' %}
+        {% endif %}
         <div style="margin-top: 14px; padding-top: 6px; border-top: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: space-between; font-size: 7pt; color: #64748b;">
             <span>Sistema Gestor 360 - Prefeitura Municipal de Valença do Piauí</span>
             <div style="display: flex; align-items: center; gap: 6px;">
@@ -2889,6 +3254,21 @@ function abrirModalAuditoria(btn) {
                     <label class="block text-xs font-bold text-gray-500 uppercase mb-1 dark:text-gray-400">Nome da Função</label>
                     <input type="text" name="nome_funcao" id="edit_funcao_nome" class="w-full border border-gray-200 p-2.5 rounded-xl uppercase text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500" required>
                 </div>
+                {% if is_global_scope %}
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1 dark:text-gray-400">Secretaria Vinculada</label>
+                    <select name="secretaria_id" id="edit_funcao_sec_id" class="w-full border border-gray-200 p-2.5 rounded-xl text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500">
+                        <option value="">Sem vínculo específico (Global)</option>
+                        {% for s in secretarias %}
+                        <option value="{{ s.id }}">{{ s.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                    <input type="checkbox" name="compartilhada" id="edit_funcao_compartilhada" value="1" class="rounded border-gray-300 text-blue-600">
+                    <span>Função compartilhada (disponível em todas as secretarias)</span>
+                </label>
+                {% endif %}
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" onclick="fecharModalEditarFuncao()" class="px-4 py-2 text-xs font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition">Cancelar</button>
                     <button type="submit" class="px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition">Salvar Alterações</button>
@@ -2898,9 +3278,13 @@ function abrirModalAuditoria(btn) {
     </div>
 
     <script>
-        function abrirModalEditarFuncao(id, nome) {
+        function abrirModalEditarFuncao(id, nome, secId, compartilhada) {
             document.getElementById('edit_funcao_id').value = id;
             document.getElementById('edit_funcao_nome').value = nome;
+            const secEl = document.getElementById('edit_funcao_sec_id');
+            if (secEl) secEl.value = secId ? String(secId) : '';
+            const compEl = document.getElementById('edit_funcao_compartilhada');
+            if (compEl) compEl.checked = Boolean(compartilhada);
             document.getElementById('modalEditarFuncao').classList.remove('hidden');
         }
         function fecharModalEditarFuncao() {
@@ -3266,6 +3650,16 @@ function abrirModalAuditoria(btn) {
         });
     }
     </script>
+    <script>
+        window.CFG_SEC_INICIAL = {{ sec_cfg_inicial|tojson }};
+        window.CFG_PERMS = {
+            manage_gestor: {{ has_perm('manage_gestor_secretaria')|tojson }},
+            manage_modelo: {{ has_perm('manage_modelo_contrato')|tojson }},
+            can_delete: {{ has_perm('delete_permanently')|tojson }},
+            is_global: {{ is_global_scope|tojson }}
+        };
+    </script>
+    <script src="{{ url_for('static', filename='js/config_secretaria.js') }}"></script>
     <script src="{{ url_for('static', filename='js/inactivity.js') }}"></script>
 </body>
 

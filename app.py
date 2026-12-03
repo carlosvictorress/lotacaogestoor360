@@ -39,6 +39,7 @@ import gestoor_sign_pdf
 import gestoor_sign_service
 import app_servidor_service
 import pwa_native_service
+import contrato_template_service
 
 load_dotenv()
 
@@ -170,14 +171,89 @@ class Secretaria(db.Model):
     locais = db.relationship("LocalTrabalho", backref="secretaria", lazy=True)
 
 
+class GestorSecretaria(db.Model):
+    __tablename__ = "gestor_secretaria"
+
+    id = db.Column(db.Integer, primary_key=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=False, index=True)
+
+    # Identificação Civil
+    tratamento = db.Column(db.String(20), default="Sr.(a)")
+    nome_completo = db.Column(db.String(160), nullable=False)
+    cpf = db.Column(db.String(20), nullable=True)
+    rg = db.Column(db.String(30), nullable=True)
+    orgao_emissor_rg = db.Column(db.String(30), nullable=True)
+    nacionalidade = db.Column(db.String(60), default="brasileiro(a)")
+    estado_civil = db.Column(db.String(40), nullable=True)
+    profissao_formacao = db.Column(db.String(120), nullable=True)
+    endereco = db.Column(db.String(255), nullable=True)
+    telefone = db.Column(db.String(30), nullable=True)
+    email = db.Column(db.String(120), nullable=True)
+
+    # Dados Oficiais de Nomeação
+    cargo_oficial = db.Column(db.String(150), nullable=False)
+    tipo_ato_nomeacao = db.Column(db.String(30), default="DECRETO")  # DECRETO, PORTARIA, ATO
+    numero_ato_nomeacao = db.Column(db.String(120), nullable=True)
+    data_nomeacao = db.Column(db.Date, nullable=True)
+    data_posse = db.Column(db.Date, nullable=True)
+    diario_oficial_ref = db.Column(db.String(150), nullable=True)
+    anexo_ato_nome = db.Column(db.String(180), nullable=True)
+    anexo_ato_mime = db.Column(db.String(80), nullable=True)
+    anexo_ato_b64 = db.Column(db.Text, nullable=True)
+
+    # Assinatura Digitalizada & Carimbo Institucional
+    assinatura_b64 = db.Column(db.Text, nullable=True)
+    usar_em_relatorios = db.Column(db.Boolean, default=True, nullable=False)
+    usar_em_contratos = db.Column(db.Boolean, default=True, nullable=False)
+    carimbo_linha1 = db.Column(db.String(180), nullable=True)
+    carimbo_linha2 = db.Column(db.String(180), nullable=True)
+
+    # Vigência / Histórico de Gestões
+    ativo = db.Column(db.Boolean, default=True, nullable=False, index=True)
+    data_exoneracao = db.Column(db.Date, nullable=True)
+    ato_exoneracao = db.Column(db.String(120), nullable=True)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    atualizado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+    secretaria = db.relationship("Secretaria", backref=db.backref("gestores", lazy=True), foreign_keys=[secretaria_id])
+    municipio = db.relationship("Municipio", foreign_keys=[municipio_id])
+
+
+class ModeloContratoSecretaria(db.Model):
+    __tablename__ = "modelo_contrato_secretaria"
+
+    id = db.Column(db.Integer, primary_key=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), unique=True, nullable=False, index=True)
+
+    titulo = db.Column(db.String(220), nullable=True)
+    ementa = db.Column(db.Text, nullable=True)
+    preambulo = db.Column(db.Text, nullable=True)
+    clausulas_json = db.Column(db.Text, nullable=True)
+    extrato_texto = db.Column(db.Text, nullable=True)
+    local_assinatura_cidade = db.Column(db.String(120), nullable=True)
+    timbre_b64 = db.Column(db.Text, nullable=True)
+
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    atualizado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+    secretaria = db.relationship("Secretaria", backref=db.backref("modelo_contrato", uselist=False, lazy=True), foreign_keys=[secretaria_id])
+    municipio = db.relationship("Municipio", foreign_keys=[municipio_id])
+
+
 class Funcao(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), unique=True, nullable=False)
+    nome = db.Column(db.String(100), nullable=False)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=True, index=True)
+    compartilhada = db.Column(db.Boolean, default=False)
+    secretaria = db.relationship("Secretaria", backref=db.backref("funcoes", lazy=True), foreign_keys=[secretaria_id])
 
 
 class LocalTrabalho(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), unique=True, nullable=False)
+    nome = db.Column(db.String(100), nullable=False)
     secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=True)
     tipo_unidade = db.Column(db.String(40), default="UNIDADE")
     ativa = db.Column(db.Boolean, default=True)
@@ -533,6 +609,9 @@ class ContratoGerado(db.Model):
     data_edicao = db.Column(db.DateTime, nullable=True)
     quem_editou_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     quem_editou = db.relationship("User", foreign_keys=[quem_editou_id])
+
+    # Snapshot imutável do modelo de contrato da Secretaria vigente na emissão
+    modelo_snapshot_json = db.Column(db.Text, nullable=True)
 
 
 # --- MODELOS DO MÓDULO INDEPENDENTE DE ORGANOGRAMA ---
@@ -1235,19 +1314,34 @@ def registrar_violacao_acesso(alvo):
 
 
 def obter_dados_representante_secretaria(sec_obj):
-    """Retorna os dados do representante oficial da Secretaria para contratos/documentos."""
+    """Retorna os dados do representante oficial da Secretaria (priorizando GestorSecretaria ativo)."""
     if not sec_obj:
         return {
             "nome": "",
             "cargo": "",
             "cpf": "",
             "endereco": "",
+            "tratamento": "Sr.(a)",
+            "ato_nomeacao": "",
+        }
+    gestor = obter_gestor_ativo_secretaria(sec_obj.id)
+    if gestor:
+        rg_cpf = " / ".join(x for x in [gestor.cpf, gestor.rg] if x)
+        return {
+            "nome": (gestor.nome_completo or "").strip(),
+            "cargo": (gestor.cargo_oficial or sec_obj.secretario_cargo or f"Secretário(a) de {sec_obj.nome}").strip(),
+            "cpf": rg_cpf or (sec_obj.secretario_cpf or "").strip(),
+            "endereco": (gestor.endereco or sec_obj.endereco or "").strip(),
+            "tratamento": (gestor.tratamento or "Sr.(a)").strip(),
+            "ato_nomeacao": contrato_template_service.formatar_ato_nomeacao(gestor),
         }
     return {
         "nome": (sec_obj.secretario_nome or "").strip(),
         "cargo": (sec_obj.secretario_cargo or f"Secretário(a) de {sec_obj.nome}").strip(),
         "cpf": (sec_obj.secretario_cpf or "").strip(),
         "endereco": (sec_obj.endereco or "").strip(),
+        "tratamento": "Sr.(a)",
+        "ato_nomeacao": (sec_obj.secretario_portaria or "").strip(),
     }
 
 
@@ -1641,18 +1735,44 @@ def admin_dashboard():
                 flash("Secretaria já existe ou nome inválido.", "error")
             return redirect(url_for("admin_dashboard", tab="config"))
 
-        # CRIAR FUNCAO
+        # CRIAR FUNCAO (por Secretaria ou Compartilhada para perfis globais)
         if "create_funcao" in request.form:
             if not security.has_permission(current_user, "manage_funcoes"):
                 flash("Acesso negado.", "error")
                 return redirect(url_for("admin_dashboard", tab="config"))
             nome_funcao = (request.form.get("nome_funcao") or "").strip().upper()
-            if nome_funcao and not Funcao.query.filter_by(nome=nome_funcao).first():
-                db.session.add(Funcao(nome=nome_funcao))
+            compartilhada_flag = bool(request.form.get("compartilhada") == "1") and is_global
+            if compartilhada_flag:
+                sec_func_id = None
+            elif is_global:
+                sec_func_id = request.form.get("secretaria_id", type=int) or current_user.secretaria_id
+            else:
+                sec_func_id = current_user.secretaria_id
+
+            if not nome_funcao:
+                flash("Informe o nome da função.", "error")
+                return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec_func_id or ""))
+
+            dup_q = Funcao.query.filter(func.upper(Funcao.nome) == nome_funcao)
+            if sec_func_id is None:
+                dup_q = dup_q.filter(Funcao.secretaria_id.is_(None))
+            else:
+                dup_q = dup_q.filter(Funcao.secretaria_id == sec_func_id)
+
+            if dup_q.first():
+                flash(f'A função "{nome_funcao}" já existe nesta secretaria.', "warning")
+            else:
+                db.session.add(
+                    Funcao(
+                        nome=nome_funcao,
+                        secretaria_id=sec_func_id,
+                        compartilhada=compartilhada_flag,
+                    )
+                )
                 db.session.commit()
-                registrar_log("CRIOU FUNCAO", nome_funcao)
-                flash("Função criada!", "success")
-            return redirect(url_for("admin_dashboard", tab="config"))
+                registrar_log("CRIOU FUNCAO", nome_funcao, secretaria_id=sec_func_id)
+                flash(f'Função "{nome_funcao}" criada com sucesso!', "success")
+            return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec_func_id or ""))
 
         if "create_local" in request.form:
             if not security.has_permission(current_user, "manage_locais"):
@@ -1670,6 +1790,14 @@ def admin_dashboard():
                 sec_local_id = current_user.secretaria_id
 
             if nome:
+                dup_loc = LocalTrabalho.query.filter(
+                    func.upper(LocalTrabalho.nome) == nome.upper(),
+                    LocalTrabalho.secretaria_id == sec_local_id,
+                ).first()
+                if dup_loc:
+                    flash(f'O local "{nome}" já está cadastrado nesta secretaria.', "warning")
+                    return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec_local_id or ""))
+
                 latitude = float(lat) if lat and lat.strip() else None
                 longitude = float(lng) if lng and lng.strip() else None
                 raio_permitido = int(raio) if raio and raio.strip() else 50
@@ -1687,7 +1815,7 @@ def admin_dashboard():
                 db.session.commit()
                 registrar_log("CRIOU LOCAL", nome, secretaria_id=sec_local_id)
                 flash(f'Local "{nome}" cadastrado com sucesso!', "success")
-            return redirect(url_for("admin_dashboard", tab="config"))
+            return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec_local_id or ""))
 
         # CRIAR PADRINHO
         if "create_padrinho" in request.form:
@@ -1866,10 +1994,30 @@ def admin_dashboard():
         if security.has_permission(current_user, "manage_users")
         else []
     )
-    funcoes = Funcao.query.order_by(Funcao.nome).all()
+    if is_global:
+        funcoes = Funcao.query.order_by(Funcao.nome).all()
+    else:
+        funcoes = (
+            Funcao.query.filter(
+                (Funcao.secretaria_id == current_user.secretaria_id)
+                | (Funcao.compartilhada.is_(True))
+            )
+            .order_by(Funcao.nome)
+            .all()
+        )
     locais_trabalho = security.scope_query(
         LocalTrabalho.query, LocalTrabalho, current_user
     ).order_by(LocalTrabalho.nome).all()
+
+    sec_cfg_param = request.args.get("sec_cfg", type=int)
+    if is_global:
+        sec_cfg_inicial = sec_cfg_param or (secretarias[0].id if secretarias else None)
+    else:
+        sec_cfg_inicial = current_user.secretaria_id
+
+    # Assinatura oficial do gestor da secretaria filtrada (ou do usuário) para impressão de relatórios do Admin
+    sec_rel_id = int(filtro_secretaria) if (is_global and filtro_secretaria and str(filtro_secretaria).isdigit()) else (None if is_global else current_user.secretaria_id)
+    assinatura_relatorio_admin = obter_assinatura_oficial_secretaria(sec_rel_id) if sec_rel_id else None
 
     try:
         atest_q = security.scope_query(
@@ -1908,6 +2056,9 @@ def admin_dashboard():
         logs=logs,
         atestados_pendentes_count=atestados_pendentes_count,
         solicitacoes_dados_pendentes_count=solicitacoes_dados_pendentes_count,
+        sec_cfg_inicial=sec_cfg_inicial,
+        variaveis_contrato=contrato_template_service.VARIAVEIS_CONTRATO,
+        assinatura_relatorio_admin=assinatura_relatorio_admin,
         filtros={
             "sec": filtro_secretaria if is_global else "",
             "vinculo": filtro_vinculo,
@@ -1988,7 +2139,10 @@ def processar_recisao():
         agora_br = datetime.now(fuso_br).replace(tzinfo=None)
 
         return render_template(
-            "recisao_documento.html", f=dados_doc, data_atual=agora_br
+            "recisao_documento.html",
+            f=dados_doc,
+            data_atual=agora_br,
+            assinatura_gestor=obter_assinatura_oficial_secretaria(sec_id_func),
         )
 
     except Exception as e:
@@ -2547,10 +2701,16 @@ def editar_funcao():
         flash("Erro: Nome da função é obrigatório.", "error")
         return redirect(url_for("admin_dashboard") + "?tab=config")
 
-    funcao = db.session.get(Funcao, id_funcao)
+    funcao = db.session.get(Funcao, int(id_funcao))
     if not funcao:
         flash("Erro: Função não encontrada.", "error")
-        return redirect(url_for("admin_dashboard") + "?tab=config")
+        return redirect(url_for("admin_dashboard", tab="config"))
+
+    is_global = security.has_global_scope(current_user)
+    if not is_global and funcao.secretaria_id != current_user.secretaria_id:
+        registrar_violacao_acesso(f"Editar funcao_id={id_funcao} de outra secretaria")
+        flash("Acesso negado: esta função pertence a outra secretaria.", "error")
+        return redirect(url_for("admin_dashboard", tab="config"))
 
     funcoes_protegidas = [
         "PROFISSIONAL DE APOIO ESCOLAR (CUIDADOR)",
@@ -2563,22 +2723,36 @@ def editar_funcao():
             "Erro: A função 'PROFISSIONAL DE APOIO ESCOLAR (CUIDADOR)' é protegida do sistema e não pode ser alterada.",
             "error",
         )
-        return redirect(url_for("admin_dashboard") + "?tab=config")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=funcao.secretaria_id or ""))
 
-    existente = Funcao.query.filter(
-        Funcao.nome == novo_nome, Funcao.id != id_funcao
-    ).first()
-    if existente:
-        flash("Erro: Já existe outra função com esse nome.", "error")
-        return redirect(url_for("admin_dashboard") + "?tab=config")
+    nova_compartilhada = bool(request.form.get("compartilhada") == "1") if is_global else bool(funcao.compartilhada)
+    if is_global:
+        if nova_compartilhada:
+            nova_sec_id = None
+        else:
+            nova_sec_id = request.form.get("secretaria_id", type=int) or funcao.secretaria_id
+    else:
+        nova_sec_id = current_user.secretaria_id
+
+    dup_q = Funcao.query.filter(func.upper(Funcao.nome) == novo_nome, Funcao.id != funcao.id)
+    if nova_sec_id is None:
+        dup_q = dup_q.filter(Funcao.secretaria_id.is_(None))
+    else:
+        dup_q = dup_q.filter(Funcao.secretaria_id == nova_sec_id)
+
+    if dup_q.first():
+        flash("Erro: Já existe outra função com esse nome nesta secretaria.", "error")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=nova_sec_id or ""))
 
     nome_antigo = funcao.nome
     funcao.nome = novo_nome
+    funcao.secretaria_id = nova_sec_id
+    funcao.compartilhada = nova_compartilhada
     db.session.commit()
-    registrar_log("EDITOU FUNCAO", f"{nome_antigo} -> {novo_nome}")
-    flash(f"Função '{nome_antigo}' renomeada para '{novo_nome}' com sucesso!", "success")
+    registrar_log("EDITOU FUNCAO", f"{nome_antigo} -> {novo_nome}", secretaria_id=nova_sec_id)
+    flash(f"Função '{nome_antigo}' atualizada para '{novo_nome}' com sucesso!", "success")
 
-    return redirect(url_for("admin_dashboard") + "?tab=config")
+    return redirect(url_for("admin_dashboard", tab="config", sec_cfg=nova_sec_id or ""))
 
 
 @app.route("/admin/delete_funcao/<int:id>", methods=["GET", "POST"])
@@ -2823,10 +2997,12 @@ def sistema():
         if is_global
         else []
     )
-    funcoes_opcoes = Funcao.query.order_by(Funcao.nome).all()
-    locais_opcoes = security.scope_query(
-        LocalTrabalho.query, LocalTrabalho, current_user
-    ).order_by(LocalTrabalho.nome).all()
+    if is_global:
+        funcoes_opcoes = Funcao.query.order_by(Funcao.nome).all()
+        locais_opcoes = LocalTrabalho.query.order_by(LocalTrabalho.nome).all()
+    else:
+        funcoes_opcoes = obter_funcoes_da_secretaria(current_user.secretaria_id)
+        locais_opcoes = obter_locais_da_secretaria(current_user.secretaria_id)
     padrinhos_opcoes = Padrinho.query.order_by(Padrinho.nome).all()
 
     nome_secretaria_atual = (
@@ -2870,13 +3046,26 @@ def sistema():
                 else "ADMINISTRAÇÃO"
             )
 
-        # Valida se o local_trabalho_id escolhido pertence à secretaria (para não-globais)
+        # Valida se local_trabalho_id e funcao_id pertencem à secretaria escolhida
         local_id_form = request.form.get("local_trabalho_id") or None
-        if local_id_form and not is_global:
+        if local_id_form:
             loc_check = db.session.get(LocalTrabalho, int(local_id_form))
             if loc_check and loc_check.secretaria_id and int(loc_check.secretaria_id) != int(sec_id):
                 registrar_violacao_acesso(f"Tentou vincular servidor a local_id={local_id_form} de outra secretaria")
-                flash("Acesso negado: o local de trabalho selecionado não pertence à sua secretaria.", "error")
+                flash("Acesso negado: o local de trabalho selecionado não pertence à secretaria informada.", "error")
+                return redirect(url_for("sistema"))
+
+        funcao_id_form = request.form.get("funcao_id") or None
+        if funcao_id_form:
+            fn_check = db.session.get(Funcao, int(funcao_id_form))
+            if (
+                fn_check
+                and fn_check.secretaria_id
+                and not getattr(fn_check, "compartilhada", False)
+                and int(fn_check.secretaria_id) != int(sec_id)
+            ):
+                registrar_violacao_acesso(f"Tentou vincular servidor a funcao_id={funcao_id_form} de outra secretaria")
+                flash("Acesso negado: a função selecionada pertence a outra secretaria.", "error")
                 return redirect(url_for("sistema"))
 
         cpf_raw_form = request.form.get("cpf") or ""
@@ -3129,6 +3318,12 @@ def sistema():
     )
     mapa_ged_counts = {fid: cnt for fid, cnt in ged_counts_rows}
 
+    assinaturas_por_secretaria = {}
+    secs_para_assin = secretarias_opcoes if is_global else ([current_user.secretaria] if current_user.secretaria else [])
+    for s_ass in secs_para_assin:
+        if s_ass:
+            assinaturas_por_secretaria[str(s_ass.id)] = obter_assinatura_oficial_secretaria(s_ass.id)
+
     return render_template(
         "sistema.html",
         nome_usuario=current_user.username,
@@ -3146,6 +3341,7 @@ def sistema():
         ged_tipos=ficha_service.GED_TIPOS_DOCUMENTO,
         mapa_ged_counts=mapa_ged_counts,
         ano_atual_form=datetime.now().year,
+        assinaturas_por_secretaria=assinaturas_por_secretaria,
     )
 
 
@@ -3325,6 +3521,13 @@ def atualizar_schema():
                     ("termo_aceito_em", "TIMESTAMP"),
                     ("pergunta_troca_senha_exibida", "BOOLEAN DEFAULT FALSE"),
                 ],
+                "funcao": [
+                    ("secretaria_id", "INTEGER"),
+                    ("compartilhada", "BOOLEAN DEFAULT FALSE"),
+                ],
+                "contrato_gerado": [
+                    ("modelo_snapshot_json", "TEXT"),
+                ],
             }
 
             for tabela, colunas in migracoes_colunas.items():
@@ -3335,11 +3538,13 @@ def atualizar_schema():
                     except Exception:
                         conn.rollback()
 
-            # Expande colunas em PostgreSQL (ignorado no SQLite)
+            # Expande colunas e relaxa unicidade global -> composta por Secretaria em PostgreSQL (100% seguro, sem apagar dados!)
             for sql_alter in [
                 "ALTER TABLE log_auditoria ALTER COLUMN acao TYPE VARCHAR(255)",
                 "ALTER TABLE log_auditoria ALTER COLUMN alvo TYPE VARCHAR(500)",
                 'ALTER TABLE "user" ALTER COLUMN role TYPE VARCHAR(40)',
+                "ALTER TABLE funcao DROP CONSTRAINT IF EXISTS funcao_nome_key",
+                "ALTER TABLE local_trabalho DROP CONSTRAINT IF EXISTS local_trabalho_nome_key",
             ]:
                 try:
                     conn.execute(text(sql_alter))
@@ -3352,6 +3557,7 @@ def atualizar_schema():
                 "CREATE INDEX IF NOT EXISTS idx_funcionario_cpf_limpo ON funcionario (cpf_limpo)",
                 "CREATE INDEX IF NOT EXISTS idx_funcionario_sec_ativo ON funcionario (secretaria_id, ativo)",
                 "CREATE INDEX IF NOT EXISTS idx_local_trabalho_sec ON local_trabalho (secretaria_id)",
+                "CREATE INDEX IF NOT EXISTS idx_funcao_sec ON funcao (secretaria_id)",
                 "CREATE INDEX IF NOT EXISTS idx_log_auditoria_sec ON log_auditoria (secretaria_id)",
             ]:
                 try:
@@ -3458,6 +3664,24 @@ def atualizar_schema():
                         .first()
                     )
                     loc.secretaria_id = row_sec[0] if row_sec else default_sec_id
+                db.session.commit()
+
+            # 2b. Vincula Funcao legada sem secretaria_id (e não compartilhada) à secretaria predominante de seus servidores
+            funcoes_orfas = Funcao.query.filter(
+                Funcao.secretaria_id.is_(None),
+                (Funcao.compartilhada.is_(None)) | (Funcao.compartilhada.is_(False)),
+            ).all()
+            if funcoes_orfas and default_sec_id:
+                for fn_o in funcoes_orfas:
+                    row_sec = (
+                        db.session.query(Funcionario.secretaria_id, func.count(Funcionario.id))
+                        .filter(Funcionario.funcao_id == fn_o.id)
+                        .group_by(Funcionario.secretaria_id)
+                        .order_by(func.count(Funcionario.id).desc())
+                        .first()
+                    )
+                    fn_o.secretaria_id = row_sec[0] if row_sec else default_sec_id
+                    fn_o.compartilhada = False
                 db.session.commit()
 
             # 3. Vincula ContratoGerado sem secretaria_id
@@ -3717,6 +3941,8 @@ def processar_gerar_contrato():
             mun_id_contrato = mun_def.id if mun_def else None
 
         tipo_contrato_form = (request.form.get("tipo_contrato") or "TEMPORARIO").strip().upper()
+        modelo_snapshot_dict = obter_modelo_contrato_efetivo(sec_id_contrato, mun_id_contrato)
+        modelo_snapshot_str = json.dumps(modelo_snapshot_dict, ensure_ascii=False)
 
         novo_contrato = ContratoGerado(
             municipio_id=mun_id_contrato,
@@ -3745,6 +3971,7 @@ def processar_gerar_contrato():
             representante_cargo=representante_cargo,
             representante_rg_cpf=representante_rg_cpf,
             representante_endereco=representante_endereco,
+            modelo_snapshot_json=modelo_snapshot_str,
             quem_gerou_id=current_user.id,
             data_geracao=datetime.utcnow()
         )
@@ -4003,14 +4230,6 @@ def visualizar_contrato_documento(id):
         return "Acesso negado", 403
 
     dt_ass = contrato.dt_assinatura or contrato.dt_inicio or (contrato.funcionario.dt_inicio if contrato.funcionario else None)
-    sec_obj = db.session.get(Secretaria, contrato.secretaria_id) if contrato.secretaria_id else None
-    mun_id = contrato.municipio_id or (sec_obj.municipio_id if sec_obj else None)
-    mun_obj = db.session.get(Municipio, mun_id) if mun_id else Municipio.query.order_by(Municipio.id.asc()).first()
-    cfg_sign_doc = (
-        ConfiguracaoGestoorSign.query.filter_by(municipio_id=mun_obj.id).first()
-        if mun_obj
-        else None
-    )
     assinatura_selada = (
         AssinaturaContrato.query.filter_by(
             contrato_id=contrato.id,
@@ -4020,54 +4239,26 @@ def visualizar_contrato_documento(id):
         .first()
     )
 
-    contrato_dict = {
-        "id": contrato.id,
-        "num_contrato": contrato.num_contrato,
-        "versao": int(getattr(contrato, "versao", 1) or 1),
-        "status_assinatura": contrato.status_assinatura or gestoor_sign_service.STATUS_AGUARDANDO,
-        "status_assinatura_label": gestoor_sign_service.STATUS_LABELS.get(
-            contrato.status_assinatura or gestoor_sign_service.STATUS_AGUARDANDO,
-            "Aguardando Assinatura",
-        ),
-        "codigo_validacao": contrato.codigo_validacao or (assinatura_selada.codigo_validacao if assinatura_selada else None),
-        "assinatura_selada_id": assinatura_selada.id if assinatura_selada else None,
-        "assinado_em_brt": gestoor_sign_service.format_brt(assinatura_selada.assinado_em) if assinatura_selada else None,
-        "municipio_nome": mun_obj.nome if mun_obj else "Município de Valença do Piauí",
-        "municipio_uf": mun_obj.uf if mun_obj and mun_obj.uf else "PI",
-        "secretaria_nome": sec_obj.nome if sec_obj else "SECRETARIA DE EDUCAÇÃO",
-        "secretaria_cnpj": (sec_obj.cnpj if sec_obj and sec_obj.cnpj else (mun_obj.cnpj if mun_obj and mun_obj.cnpj else "06.095.146/0001-44")),
-        "secretaria_endereco": (sec_obj.endereco if sec_obj and sec_obj.endereco else (mun_obj.endereco if mun_obj and mun_obj.endereco else "Rua Epaminondas Nogueira, nº 1425, Bairro São Francisco, Valença do Piauí-PI")),
-        "ano_exercicio": contrato.ano_exercicio,
-        "contratado_nome": contrato.contratado_nome,
-        "contratado_cpf": contrato.contratado_cpf or "",
-        "contratado_rg": contrato.contratado_rg or "",
-        "contratado_nacionalidade": contrato.contratado_nacionalidade or "brasileiro(a)",
-        "contratado_naturalidade": contrato.contratado_naturalidade or "piauiense",
-        "contratado_estado_civil": contrato.contratado_estado_civil or "solteiro(a)",
-        "contratado_endereco": contrato.contratado_endereco or "",
-        "funcao_nome": contrato.funcao_nome or "",
-        "remuneracao": contrato.remuneracao or "",
-        "remuneracao_formatada": formatar_remuneracao_rs(contrato.remuneracao),
-        "remuneracao_extenso": contrato.remuneracao_extenso or "",
-        "jornada_trabalho": contrato.jornada_trabalho or "",
-        "dt_inicio_extenso": formatar_data_extenso(contrato.dt_inicio),
-        "dt_termino_extenso": formatar_data_extenso(contrato.dt_termino),
-        "dt_assinatura_extenso": formatar_data_extenso(dt_ass),
-        "dt_termino_formatada": contrato.dt_termino.strftime("%d/%m/%Y") if contrato.dt_termino else "",
-        "dt_assinatura_formatada": dt_ass.strftime("%d/%m/%Y") if dt_ass else "",
-        "dt_assinatura_iso": dt_ass.isoformat() if dt_ass else "",
-        "representante_nome": contrato.representante_nome,
-        "representante_cargo": contrato.representante_cargo,
-        "representante_rg_cpf": contrato.representante_rg_cpf,
-        "representante_endereco": contrato.representante_endereco,
-        "assinatura_secretaria_b64": getattr(cfg_sign_doc, "assinatura_secretaria_b64", None) if cfg_sign_doc else None,
-        "testemunha1_nome": (getattr(cfg_sign_doc, "testemunha1_nome", None) or "").strip() if cfg_sign_doc else "",
-        "testemunha1_cpf": (getattr(cfg_sign_doc, "testemunha1_cpf", None) or "").strip() if cfg_sign_doc else "",
-        "testemunha1_assinatura_b64": getattr(cfg_sign_doc, "testemunha1_assinatura_b64", None) if cfg_sign_doc else None,
-        "testemunha2_nome": (getattr(cfg_sign_doc, "testemunha2_nome", None) or "").strip() if cfg_sign_doc else "",
-        "testemunha2_cpf": (getattr(cfg_sign_doc, "testemunha2_cpf", None) or "").strip() if cfg_sign_doc else "",
-        "testemunha2_assinatura_b64": getattr(cfg_sign_doc, "testemunha2_assinatura_b64", None) if cfg_sign_doc else None,
-    }
+    contrato_dict = gestoor_sign_service.montar_contexto_contrato_pdf(
+        contrato=contrato,
+        db=db,
+        models=_gestoor_sign_models_ctx(),
+        format_data_extenso=formatar_data_extenso,
+        format_rem_rs=formatar_remuneracao_rs,
+    )
+    contrato_dict.update(
+        {
+            "status_assinatura": contrato.status_assinatura or gestoor_sign_service.STATUS_AGUARDANDO,
+            "status_assinatura_label": gestoor_sign_service.STATUS_LABELS.get(
+                contrato.status_assinatura or gestoor_sign_service.STATUS_AGUARDANDO,
+                "Aguardando Assinatura",
+            ),
+            "codigo_validacao": contrato.codigo_validacao or (assinatura_selada.codigo_validacao if assinatura_selada else None),
+            "assinatura_selada_id": assinatura_selada.id if assinatura_selada else None,
+            "assinado_em_brt": gestoor_sign_service.format_brt(assinatura_selada.assinado_em) if assinatura_selada else None,
+            "dt_assinatura_iso": dt_ass.isoformat() if dt_ass else "",
+        }
+    )
 
     return render_template("contrato_documento.html", contrato=contrato_dict)
 
@@ -4084,20 +4275,14 @@ def visualizar_contrato_extrato(id):
         return "Acesso negado", 403
 
     dt_ass_ext = contrato.dt_assinatura or contrato.dt_inicio or (contrato.funcionario.dt_inicio if contrato.funcionario else None)
-
-    contrato_dict = {
-        "id": contrato.id,
-        "num_contrato": contrato.num_contrato,
-        "ano_exercicio": contrato.ano_exercicio,
-        "contratado_nome": contrato.contratado_nome,
-        "funcao_nome": contrato.funcao_nome or "",
-        "remuneracao": contrato.remuneracao or "",
-        "remuneracao_formatada": formatar_remuneracao_rs(contrato.remuneracao),
-        "remuneracao_extenso": contrato.remuneracao_extenso or "",
-        "dt_termino_formatada": contrato.dt_termino.strftime("%d/%m/%Y") if contrato.dt_termino else "",
-        "dt_assinatura_formatada": dt_ass_ext.strftime("%d/%m/%Y") if dt_ass_ext else "",
-        "dt_assinatura_iso": dt_ass_ext.isoformat() if dt_ass_ext else "",
-    }
+    contrato_dict = gestoor_sign_service.montar_contexto_contrato_pdf(
+        contrato=contrato,
+        db=db,
+        models=_gestoor_sign_models_ctx(),
+        format_data_extenso=formatar_data_extenso,
+        format_rem_rs=formatar_remuneracao_rs,
+    )
+    contrato_dict["dt_assinatura_iso"] = dt_ass_ext.isoformat() if dt_ass_ext else ""
 
     return render_template("contrato_extrato.html", contrato=contrato_dict)
 
@@ -4219,11 +4404,19 @@ def folha_pagamento():
         else:
             local_selecionado = None
 
+    sec_id_folha = (
+        local_selecionado.secretaria_id
+        if local_selecionado and local_selecionado.secretaria_id
+        else (current_user.secretaria_id if not security.has_global_scope(current_user) else None)
+    )
+    assinatura_gestor = obter_assinatura_oficial_secretaria(sec_id_folha) if sec_id_folha else None
+
     return render_template(
         "folha_pagamento.html",
         locais_trabalho=locais_trabalho,
         funcionarios_folha=funcionarios_folha,
         local_selecionado=local_selecionado,
+        assinatura_gestor=assinatura_gestor,
     )
 
 
@@ -4856,7 +5049,10 @@ def gerar_rescisao_excluir(id):
         agora_br = datetime.now(fuso_br).replace(tzinfo=None)
 
         return render_template(
-            "recisao_documento.html", f=dados_doc, data_atual=agora_br
+            "recisao_documento.html",
+            f=dados_doc,
+            data_atual=agora_br,
+            assinatura_gestor=obter_assinatura_oficial_secretaria(funcionario.secretaria_id),
         )
 
     except Exception as e:
@@ -5126,6 +5322,7 @@ def gerar_relatorio_frequencia(func_id):
             "abonados": dias_abonados,
             "mes": mes_ref,
         },
+        assinatura_gestor=obter_assinatura_oficial_secretaria(funcionario.secretaria_id),
     )
 
 
@@ -5224,7 +5421,10 @@ def reimprimir_rescisao(id):
     agora_br = datetime.now(fuso_br).replace(tzinfo=None)
 
     return render_template(
-        "recisao_documento.html", f=dados_doc, data_atual=agora_br
+        "recisao_documento.html",
+        f=dados_doc,
+        data_atual=agora_br,
+        assinatura_gestor=obter_assinatura_oficial_secretaria(rescisao.secretaria_id),
     )
 
 @app.route("/api/salvar_dados_rescisao", methods=["POST"])
@@ -5263,8 +5463,9 @@ def relatorio_pessoal():
         Funcionario,
         current_user,
     ).order_by(Funcionario.nome).all()
-    
-    return render_template('relatorio_pessoal.html', funcionarios=funcionarios)    
+    sec_id_rel = request.args.get("secretaria_id", type=int) if security.has_global_scope(current_user) else current_user.secretaria_id
+    assinatura_gestor = obter_assinatura_oficial_secretaria(sec_id_rel) if sec_id_rel else None
+    return render_template('relatorio_pessoal.html', funcionarios=funcionarios, assinatura_gestor=assinatura_gestor)    
 
 @app.route("/admin/escolas/atalhos")
 @login_required
@@ -6507,7 +6708,8 @@ def atestado_parecer_pdf(id):
     return render_template(
         "atestado_parecer_pdf.html",
         j=just,
-        data_emissao=data_emissao
+        data_emissao=data_emissao,
+        assinatura_gestor=obter_assinatura_oficial_secretaria(just.funcionario.secretaria_id if just.funcionario else None),
     )
 
 
@@ -7098,6 +7300,7 @@ def prefeito_relatorio_executivo():
         dados=dados,
         emitido_por=current_user.nome_completo or current_user.username,
         emitido_ip=request.remote_addr or "N/D",
+        assinatura_gestor=obter_assinatura_oficial_secretaria(sec_id) if sec_id else None,
     )
 
 
@@ -7138,6 +7341,7 @@ def ficha_profissional_a4(func_id):
         "ficha_profissional_a4.html",
         f=f,
         rep=rep,
+        assinatura_gestor=obter_assinatura_oficial_secretaria(f.secretaria_id),
         ged_checklist=ged_checklist,
         documentos=docs,
         exercicios=exercicios,
@@ -8096,6 +8300,8 @@ def _gestoor_sign_models_ctx():
     return {
         "Municipio": Municipio,
         "Secretaria": Secretaria,
+        "GestorSecretaria": GestorSecretaria,
+        "ModeloContratoSecretaria": ModeloContratoSecretaria,
         "User": User,
         "Funcionario": Funcionario,
         "ContratoGerado": ContratoGerado,
@@ -11273,6 +11479,457 @@ def admin_app_servidor_enviar_comunicado():
         "success",
     )
     return redirect(url_for("admin_solicitacoes_dados"))
+
+
+# ==============================================================================
+# ESTRUTURA POR SECRETARIA — GESTORES/SECRETÁRIOS, FUNÇÕES, LOCAIS & CONTRATOS
+# ==============================================================================
+
+
+def obter_gestor_ativo_secretaria(secretaria_id):
+    if not secretaria_id:
+        return None
+    return (
+        GestorSecretaria.query.filter_by(secretaria_id=int(secretaria_id), ativo=True)
+        .order_by(GestorSecretaria.id.desc())
+        .first()
+    )
+
+
+def obter_assinatura_oficial_secretaria(secretaria_id, municipio_id=None):
+    sec = db.session.get(Secretaria, int(secretaria_id)) if secretaria_id else None
+    mun_id = municipio_id or (sec.municipio_id if sec else None)
+    mun = db.session.get(Municipio, int(mun_id)) if mun_id else Municipio.query.order_by(Municipio.id.asc()).first()
+    cfg_sign = ConfiguracaoGestoorSign.query.filter_by(municipio_id=mun.id).first() if mun else None
+    gestor = obter_gestor_ativo_secretaria(sec.id) if sec else None
+    return contrato_template_service.montar_dict_assinatura_gestor(
+        gestor=gestor, secretaria=sec, municipio=mun, cfg_sign=cfg_sign
+    )
+
+
+def obter_funcoes_da_secretaria(secretaria_id):
+    if not secretaria_id:
+        return Funcao.query.order_by(Funcao.nome).all()
+    return (
+        Funcao.query.filter(
+            (Funcao.secretaria_id == int(secretaria_id))
+            | (Funcao.compartilhada.is_(True))
+        )
+        .order_by(Funcao.nome)
+        .all()
+    )
+
+
+def obter_locais_da_secretaria(secretaria_id):
+    if not secretaria_id:
+        return LocalTrabalho.query.order_by(LocalTrabalho.nome).all()
+    return (
+        LocalTrabalho.query.filter_by(secretaria_id=int(secretaria_id))
+        .order_by(LocalTrabalho.nome)
+        .all()
+    )
+
+
+def obter_modelo_contrato_efetivo(secretaria_id, municipio_id=None):
+    sec = db.session.get(Secretaria, int(secretaria_id)) if secretaria_id else None
+    mun_id = municipio_id or (sec.municipio_id if sec else None)
+    mun = db.session.get(Municipio, int(mun_id)) if mun_id else Municipio.query.order_by(Municipio.id.asc()).first()
+    modelo_db = ModeloContratoSecretaria.query.filter_by(secretaria_id=sec.id).first() if sec else None
+    return contrato_template_service.serializar_modelo_para_dict(modelo_db, secretaria=sec, municipio=mun)
+
+
+def _pode_gerenciar_secretaria(user, sec_id: int) -> bool:
+    if not sec_id:
+        return False
+    if security.has_global_scope(user):
+        return True
+    return getattr(user, "secretaria_id", None) == int(sec_id)
+
+
+@app.route("/api/secretaria/<int:sec_id>/estrutura")
+@login_required
+@security.require_permission("view_rh", api=True)
+def api_secretaria_estrutura(sec_id):
+    if not _pode_gerenciar_secretaria(current_user, sec_id):
+        return jsonify({"success": False, "message": "Acesso negado a esta secretaria."}), 403
+
+    sec = db.session.get(Secretaria, sec_id)
+    if not sec:
+        return jsonify({"success": False, "message": "Secretaria não encontrada."}), 404
+
+    mun = db.session.get(Municipio, sec.municipio_id) if sec.municipio_id else Municipio.query.order_by(Municipio.id.asc()).first()
+
+    # Funções da secretaria (+ compartilhadas)
+    funcoes_list = (
+        Funcao.query.filter((Funcao.secretaria_id == sec.id) | (Funcao.compartilhada.is_(True)))
+        .order_by(Funcao.nome)
+        .all()
+    )
+    locais_list = LocalTrabalho.query.filter_by(secretaria_id=sec.id).order_by(LocalTrabalho.nome).all()
+
+    gestor_ativo = obter_gestor_ativo_secretaria(sec.id)
+    gestores_hist = (
+        GestorSecretaria.query.filter_by(secretaria_id=sec.id, ativo=False)
+        .order_by(GestorSecretaria.data_exoneracao.desc(), GestorSecretaria.id.desc())
+        .all()
+    )
+
+    gestor_dict = None
+    if gestor_ativo:
+        gestor_dict = {
+            "id": gestor_ativo.id,
+            "tratamento": gestor_ativo.tratamento or "Sr.(a)",
+            "nome_completo": gestor_ativo.nome_completo or "",
+            "cpf": gestor_ativo.cpf or "",
+            "rg": gestor_ativo.rg or "",
+            "orgao_emissor_rg": gestor_ativo.orgao_emissor_rg or "",
+            "nacionalidade": gestor_ativo.nacionalidade or "brasileiro(a)",
+            "estado_civil": gestor_ativo.estado_civil or "",
+            "profissao_formacao": gestor_ativo.profissao_formacao or "",
+            "endereco": gestor_ativo.endereco or "",
+            "telefone": gestor_ativo.telefone or "",
+            "email": gestor_ativo.email or "",
+            "cargo_oficial": gestor_ativo.cargo_oficial or "",
+            "tipo_ato_nomeacao": gestor_ativo.tipo_ato_nomeacao or "DECRETO",
+            "numero_ato_nomeacao": gestor_ativo.numero_ato_nomeacao or "",
+            "data_nomeacao": gestor_ativo.data_nomeacao.isoformat() if gestor_ativo.data_nomeacao else "",
+            "data_posse": gestor_ativo.data_posse.isoformat() if gestor_ativo.data_posse else "",
+            "diario_oficial_ref": gestor_ativo.diario_oficial_ref or "",
+            "anexo_ato_nome": gestor_ativo.anexo_ato_nome or "",
+            "tem_anexo_ato": bool(gestor_ativo.anexo_ato_b64),
+            "assinatura_b64": gestor_ativo.assinatura_b64 or "",
+            "usar_em_relatorios": bool(gestor_ativo.usar_em_relatorios),
+            "usar_em_contratos": bool(gestor_ativo.usar_em_contratos),
+            "carimbo_linha1": gestor_ativo.carimbo_linha1 or "",
+            "carimbo_linha2": gestor_ativo.carimbo_linha2 or "",
+            "ato_resumo": contrato_template_service.formatar_ato_nomeacao(gestor_ativo),
+        }
+    else:
+        # Pré-preenche com os dados legados de Secretaria para facilitar o cadastro completo
+        gestor_dict = {
+            "id": None,
+            "tratamento": "Sr.(a)",
+            "nome_completo": sec.secretario_nome or "",
+            "cpf": sec.secretario_cpf or "",
+            "rg": "",
+            "orgao_emissor_rg": "",
+            "nacionalidade": "brasileiro(a)",
+            "estado_civil": "",
+            "profissao_formacao": "",
+            "endereco": sec.endereco or "",
+            "telefone": sec.telefone or "",
+            "email": sec.email or "",
+            "cargo_oficial": sec.secretario_cargo or f"Secretário(a) — {sec.nome}",
+            "tipo_ato_nomeacao": "DECRETO",
+            "numero_ato_nomeacao": sec.secretario_portaria or "",
+            "data_nomeacao": "",
+            "data_posse": "",
+            "diario_oficial_ref": "",
+            "anexo_ato_nome": "",
+            "tem_anexo_ato": False,
+            "assinatura_b64": "",
+            "usar_em_relatorios": True,
+            "usar_em_contratos": True,
+            "carimbo_linha1": "",
+            "carimbo_linha2": "",
+            "ato_resumo": sec.secretario_portaria or "",
+        }
+
+    modelo_dict = obter_modelo_contrato_efetivo(sec.id, sec.municipio_id)
+    modelo_db = ModeloContratoSecretaria.query.filter_by(secretaria_id=sec.id).first()
+
+    return jsonify({
+        "success": True,
+        "secretaria": {
+            "id": sec.id,
+            "nome": sec.nome,
+            "sigla": sec.sigla or "",
+            "cnpj": sec.cnpj or (mun.cnpj if mun else ""),
+            "endereco": sec.endereco or (mun.endereco if mun else ""),
+        },
+        "funcoes": [
+            {
+                "id": f.id,
+                "nome": f.nome,
+                "secretaria_id": f.secretaria_id,
+                "compartilhada": bool(f.compartilhada),
+                "protegida": f.nome in [
+                    "PROFISSIONAL DE APOIO ESCOLAR (CUIDADOR)",
+                    "PROFISSIONAL DE APOIO / CUIDADOR",
+                    "PROFISSIONAL DE APOIO (CUIDADOR)",
+                ],
+            }
+            for f in funcoes_list
+        ],
+        "locais": [
+            {
+                "id": l.id,
+                "nome": l.nome,
+                "tipo_unidade": l.tipo_unidade or "UNIDADE",
+                "secretaria_id": l.secretaria_id,
+                "latitude": l.latitude,
+                "longitude": l.longitude,
+                "raio_permitido": l.raio_permitido or 50,
+            }
+            for l in locais_list
+        ],
+        "gestor": gestor_dict,
+        "historico_gestores": [
+            {
+                "id": g.id,
+                "nome_completo": g.nome_completo,
+                "cargo_oficial": g.cargo_oficial,
+                "ato_resumo": contrato_template_service.formatar_ato_nomeacao(g),
+                "data_nomeacao": g.data_nomeacao.strftime("%d/%m/%Y") if g.data_nomeacao else "—",
+                "data_exoneracao": g.data_exoneracao.strftime("%d/%m/%Y") if g.data_exoneracao else "—",
+                "ato_exoneracao": g.ato_exoneracao or "",
+                "tem_anexo_ato": bool(g.anexo_ato_b64),
+            }
+            for g in gestores_hist
+        ],
+        "modelo_contrato": modelo_dict,
+        "modelo_personalizado": bool(modelo_db),
+    })
+
+
+@app.route("/admin/secretaria/<int:sec_id>/gestor/salvar", methods=["POST"])
+@login_required
+@security.require_permission("manage_gestor_secretaria")
+def admin_salvar_gestor_secretaria(sec_id):
+    if not _pode_gerenciar_secretaria(current_user, sec_id):
+        registrar_violacao_acesso(f"Salvar gestor secretaria_id={sec_id}")
+        abort(403)
+
+    sec = Secretaria.query.get_or_404(sec_id)
+    nome_completo = (request.form.get("nome_completo") or "").strip().upper()
+    cargo_oficial = (request.form.get("cargo_oficial") or "").strip()
+    if not nome_completo or not cargo_oficial:
+        flash("Informe o Nome Completo e o Cargo Oficial do(a) Secretário(a)/Gestor(a).", "error")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+    substituir = request.form.get("substituir_gestor") == "1"
+    gestor_atual = obter_gestor_ativo_secretaria(sec.id)
+
+    if substituir and gestor_atual:
+        gestor_atual.ativo = False
+        gestor_atual.data_exoneracao = parse_date(request.form.get("data_exoneracao_anterior")) or datetime.utcnow().date()
+        gestor_atual.ato_exoneracao = (request.form.get("ato_exoneracao_anterior") or "").strip()[:120] or None
+        gestor = GestorSecretaria(
+            municipio_id=sec.municipio_id,
+            secretaria_id=sec.id,
+            ativo=True,
+        )
+        db.session.add(gestor)
+    elif gestor_atual:
+        gestor = gestor_atual
+    else:
+        gestor = GestorSecretaria(
+            municipio_id=sec.municipio_id,
+            secretaria_id=sec.id,
+            ativo=True,
+        )
+        db.session.add(gestor)
+
+    gestor.tratamento = (request.form.get("tratamento") or "Sr.(a)").strip()[:20]
+    gestor.nome_completo = nome_completo[:160]
+    gestor.cpf = (request.form.get("cpf") or "").strip()[:20] or None
+    gestor.rg = (request.form.get("rg") or "").strip()[:30] or None
+    gestor.orgao_emissor_rg = (request.form.get("orgao_emissor_rg") or "").strip().upper()[:30] or None
+    gestor.nacionalidade = (request.form.get("nacionalidade") or "brasileiro(a)").strip()[:60]
+    gestor.estado_civil = (request.form.get("estado_civil") or "").strip()[:40] or None
+    gestor.profissao_formacao = (request.form.get("profissao_formacao") or "").strip()[:120] or None
+    gestor.endereco = (request.form.get("endereco") or "").strip()[:255] or None
+    gestor.telefone = (request.form.get("telefone") or "").strip()[:30] or None
+    gestor.email = (request.form.get("email") or "").strip()[:120] or None
+
+    gestor.cargo_oficial = cargo_oficial[:150]
+    gestor.tipo_ato_nomeacao = (request.form.get("tipo_ato_nomeacao") or "DECRETO").strip().upper()[:30]
+    gestor.numero_ato_nomeacao = (request.form.get("numero_ato_nomeacao") or "").strip()[:120] or None
+    gestor.data_nomeacao = parse_date(request.form.get("data_nomeacao"))
+    gestor.data_posse = parse_date(request.form.get("data_posse"))
+    gestor.diario_oficial_ref = (request.form.get("diario_oficial_ref") or "").strip()[:150] or None
+
+    gestor.usar_em_relatorios = request.form.get("usar_em_relatorios") == "1"
+    gestor.usar_em_contratos = request.form.get("usar_em_contratos") == "1"
+    gestor.carimbo_linha1 = (request.form.get("carimbo_linha1") or "").strip()[:180] or None
+    gestor.carimbo_linha2 = (request.form.get("carimbo_linha2") or "").strip()[:180] or None
+    gestor.atualizado_por_id = current_user.id
+
+    # Upload da assinatura digitalizada
+    if request.form.get("remover_assinatura") == "1":
+        gestor.assinatura_b64 = None
+    else:
+        try:
+            nova_assin = contrato_template_service.validar_imagem_upload_b64(request.files.get("assinatura_file"))
+            if nova_assin:
+                gestor.assinatura_b64 = nova_assin
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+            return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+    # Upload do PDF/imagem do Decreto ou Portaria de Nomeação
+    try:
+        ato_nome, ato_mime, ato_b64 = contrato_template_service.validar_anexo_ato_b64(request.files.get("anexo_ato_file"))
+        if ato_b64:
+            gestor.anexo_ato_nome = ato_nome
+            gestor.anexo_ato_mime = ato_mime
+            gestor.anexo_ato_b64 = ato_b64
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+    # Sincroniza campos legados de Secretaria para 100% de compatibilidade retroativa
+    sec.secretario_nome = gestor.nome_completo[:150]
+    sec.secretario_cargo = gestor.cargo_oficial[:120]
+    sec.secretario_cpf = gestor.cpf[:30] if gestor.cpf else sec.secretario_cpf
+    ato_txt = contrato_template_service.formatar_ato_nomeacao(gestor)
+    if ato_txt:
+        sec.secretario_portaria = ato_txt[:100]
+
+    db.session.commit()
+    registrar_log(
+        "SALVOU_GESTOR_SECRETARIA",
+        f"{sec.nome}: {gestor.nome_completo} ({gestor.cargo_oficial}) — {ato_txt or 'sem ato'}",
+        secretaria_id=sec.id,
+    )
+    flash(f"Dossiê do(a) Gestor(a) e assinatura oficial da {sec.nome} salvos com sucesso!", "success")
+    return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+
+@app.route("/admin/gestor/<int:gestor_id>/ato")
+@login_required
+@security.require_permission("view_rh")
+def admin_gestor_download_ato(gestor_id):
+    gestor = GestorSecretaria.query.get_or_404(gestor_id)
+    if not _pode_gerenciar_secretaria(current_user, gestor.secretaria_id):
+        abort(403)
+    if not gestor.anexo_ato_b64:
+        abort(404)
+    raw = base64.b64decode(gestor.anexo_ato_b64)
+    return send_file(
+        io.BytesIO(raw),
+        mimetype=gestor.anexo_ato_mime or "application/pdf",
+        as_attachment=False,
+        download_name=gestor.anexo_ato_nome or f"ato_nomeacao_{gestor.id}.pdf",
+    )
+
+
+@app.route("/admin/secretaria/<int:sec_id>/modelo-contrato/salvar", methods=["POST"])
+@login_required
+@security.require_permission("manage_modelo_contrato")
+def admin_salvar_modelo_contrato_secretaria(sec_id):
+    if not _pode_gerenciar_secretaria(current_user, sec_id):
+        registrar_violacao_acesso(f"Salvar modelo contrato secretaria_id={sec_id}")
+        abort(403)
+
+    sec = Secretaria.query.get_or_404(sec_id)
+    modelo = ModeloContratoSecretaria.query.filter_by(secretaria_id=sec.id).first()
+    if not modelo:
+        modelo = ModeloContratoSecretaria(municipio_id=sec.municipio_id, secretaria_id=sec.id)
+        db.session.add(modelo)
+
+    modelo.titulo = (request.form.get("titulo") or "").strip()[:220]
+    modelo.ementa = (request.form.get("ementa") or "").strip()
+    modelo.preambulo = (request.form.get("preambulo") or "").strip()
+    modelo.extrato_texto = (request.form.get("extrato_texto") or "").strip()
+    modelo.local_assinatura_cidade = (request.form.get("local_assinatura_cidade") or "").strip()[:120]
+
+    # Cláusulas estruturadas via JSON enviado pelo editor
+    clausulas_raw = request.form.get("clausulas_json") or "[]"
+    try:
+        clausulas = json.loads(clausulas_raw)
+        clausulas_limpas = [
+            {
+                "titulo": str(c.get("titulo") or "").strip(),
+                "corpo": str(c.get("corpo") or "").strip(),
+            }
+            for c in clausulas
+            if isinstance(c, dict) and (str(c.get("titulo") or "").strip() or str(c.get("corpo") or "").strip())
+        ]
+    except Exception:
+        clausulas_limpas = []
+
+    if not clausulas_limpas:
+        flash("O modelo de contrato precisa ter ao menos uma cláusula preenchida.", "error")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+    modelo.clausulas_json = json.dumps(clausulas_limpas, ensure_ascii=False)
+    modelo.atualizado_por_id = current_user.id
+
+    if request.form.get("remover_timbre") == "1":
+        modelo.timbre_b64 = None
+    else:
+        try:
+            novo_timbre = contrato_template_service.validar_imagem_upload_b64(request.files.get("timbre_file"))
+            if novo_timbre:
+                modelo.timbre_b64 = novo_timbre
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+            return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+    db.session.commit()
+    registrar_log(
+        "SALVOU_MODELO_CONTRATO_SECRETARIA",
+        f"Modelo de contrato atualizado para {sec.nome} ({len(clausulas_limpas)} cláusula(s))",
+        secretaria_id=sec.id,
+    )
+    flash(f"Modelo de contrato da {sec.nome} salvo com sucesso! Todos os novos contratos desta secretaria já usarão este texto.", "success")
+    return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+
+@app.route("/admin/secretaria/<int:sec_id>/modelo-contrato/restaurar", methods=["POST"])
+@login_required
+@security.require_permission("manage_modelo_contrato")
+def admin_restaurar_modelo_contrato_secretaria(sec_id):
+    if not _pode_gerenciar_secretaria(current_user, sec_id):
+        abort(403)
+    sec = Secretaria.query.get_or_404(sec_id)
+    modelo = ModeloContratoSecretaria.query.filter_by(secretaria_id=sec.id).first()
+    if modelo:
+        db.session.delete(modelo)
+        db.session.commit()
+    registrar_log("RESTAUROU_MODELO_CONTRATO", f"Modelo padrão restaurado para {sec.nome}", secretaria_id=sec.id)
+    flash(f"Modelo padrão da {sec.nome} restaurado com sucesso!", "success")
+    return redirect(url_for("admin_dashboard", tab="config", sec_cfg=sec.id))
+
+
+@app.route("/admin/secretaria/<int:sec_id>/modelo-contrato/previa")
+@login_required
+@security.require_permission("view_contratos")
+def admin_previa_modelo_contrato_secretaria(sec_id):
+    if not _pode_gerenciar_secretaria(current_user, sec_id):
+        abort(403)
+    sec = Secretaria.query.get_or_404(sec_id)
+    mun = db.session.get(Municipio, sec.municipio_id) if sec.municipio_id else Municipio.query.order_by(Municipio.id.asc()).first()
+    gestor = obter_gestor_ativo_secretaria(sec.id)
+    assin_info = obter_assinatura_oficial_secretaria(sec.id, sec.municipio_id)
+    cfg_sign = ConfiguracaoGestoorSign.query.filter_by(municipio_id=mun.id).first() if mun else None
+
+    modelo_dict = obter_modelo_contrato_efetivo(sec.id, sec.municipio_id)
+    ctx_ex = contrato_template_service.contexto_exemplo_previa(sec, mun, gestor)
+    modelo_render = contrato_template_service.renderizar_modelo_contrato(modelo_dict, ctx_ex)
+
+    contrato_previa = {
+        **ctx_ex,
+        "id": 0,
+        "versao": 1,
+        "eh_previa": True,
+        "status_assinatura": "PREVIA",
+        "status_assinatura_label": "PRÉ-VISUALIZAÇÃO DO MODELO",
+        "assinatura_secretaria_b64": assin_info.get("assinatura_b64") if assin_info.get("usar_em_contratos") else None,
+        "gestor_assinatura": assin_info,
+        "testemunha1_nome": (getattr(cfg_sign, "testemunha1_nome", None) or "").strip() if cfg_sign else "",
+        "testemunha1_cpf": (getattr(cfg_sign, "testemunha1_cpf", None) or "").strip() if cfg_sign else "",
+        "testemunha1_assinatura_b64": getattr(cfg_sign, "testemunha1_assinatura_b64", None) if cfg_sign else None,
+        "testemunha2_nome": (getattr(cfg_sign, "testemunha2_nome", None) or "").strip() if cfg_sign else "",
+        "testemunha2_cpf": (getattr(cfg_sign, "testemunha2_cpf", None) or "").strip() if cfg_sign else "",
+        "testemunha2_assinatura_b64": getattr(cfg_sign, "testemunha2_assinatura_b64", None) if cfg_sign else None,
+        "modelo_render": modelo_render,
+    }
+    return render_template("contrato_documento.html", contrato=contrato_previa)
 
 
 # === APENAS UM BLOCO DE EXECUÇÃO NO FINAL DO ARQUIVO ===

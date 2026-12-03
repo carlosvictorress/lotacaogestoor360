@@ -19,9 +19,9 @@
 </head>
 <body>
     <div class="header">
-        <img src="/static/logo.jpg" style="height: 40px;">[cite: 16]
+        <img src="/static/logo.jpg" style="height: 40px;">
         <h2 style="margin:0;">PREFEITURA MUNICIPAL DE VALENÇA DO PIAUÍ</h2>
-        <h3 style="margin:0;">SECRETARIA MUNICIPAL DE EDUCAÇÃO</h3>
+        <h3 style="margin:0; text-transform: uppercase;">{{ f.secretaria.nome if f.secretaria else (assinatura_gestor.secretaria_nome if assinatura_gestor else 'SECRETARIA MUNICIPAL') }}</h3>
         <p style="margin:2px;">ESPELHO DE PONTO MENSAL - {{ resumo.mes }}</p>
     </div>
 
@@ -29,8 +29,8 @@
         <div><strong>SERVIDOR:</strong> {{ f.nome }}</div>
         <div><strong>CPF:</strong> {{ f.cpf }}</div>
         <div><strong>CARGO:</strong> {{ f.funcao.nome if f.funcao else 'N/A' }}</div>
-        <div><strong>UNIDADE:</strong> {{ f.local_trabalho.nome if f.local_trabalho else 'SME' }}</div>
-        <div><strong>JORNADA:</strong> {{ f.jornada_trabalho }} HORAS</div>[cite: 16]
+        <div><strong>UNIDADE:</strong> {{ f.local_trabalho.nome if f.local_trabalho else 'Sede' }}</div>
+        <div><strong>JORNADA:</strong> {{ f.jornada_trabalho }} HORAS</div>
     </div>
 
     <table>
@@ -67,11 +67,27 @@
         DIAS FALTOSOS: {{ resumo.faltas }}
     </div>
 
-    <div class="assinaturas">
-        <div class="linha">Assinatura do Servidor</div>
-        <div class="linha">Direção / Chefia Imediata</div>
+    <div class="assinaturas" style="align-items: flex-end;">
+        <div class="linha">
+            <strong>{{ f.nome }}</strong><br>
+            <span style="font-size: 7.5pt;">Assinatura do Servidor</span>
+        </div>
+        <div class="linha" style="min-width: 230px;">
+            {% if assinatura_gestor and assinatura_gestor.usar_em_relatorios and assinatura_gestor.assinatura_b64 %}
+            <div style="margin-top: -48px; margin-bottom: 2px;">
+                <img src="{{ assinatura_gestor.assinatura_b64 }}" alt="Assinatura" style="max-height: 44px; max-width: 190px; object-fit: contain;">
+            </div>
+            {% endif %}
+            {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+            <strong>{{ assinatura_gestor.nome_exibicao or assinatura_gestor.nome_completo }}</strong><br>
+            <span style="font-size: 7.5pt;">{{ assinatura_gestor.carimbo_linha1 or assinatura_gestor.cargo_oficial }}</span>
+            {% if assinatura_gestor.carimbo_linha2 %}<br><span style="font-size: 7pt; color: #555;">{{ assinatura_gestor.carimbo_linha2 }}</span>{% endif %}
+            {% else %}
+            Direção / Chefia Imediata
+            {% endif %}
+        </div>
     </div>
     
-    <script>window.onload = function() { window.print(); }</script>[cite: 13]
+    <script>window.onload = function() { window.print(); }</script>
 </body>
 </html>

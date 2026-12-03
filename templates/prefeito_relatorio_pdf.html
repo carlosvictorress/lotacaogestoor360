@@ -161,6 +161,10 @@
     </table>
     {% endif %}
 
+    {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+    {% include '_bloco_assinatura_secretaria.html' %}
+    {% endif %}
+
     <div class="footer">
         <span>DOCUMENTO EXECUTIVO RASTREÁVEL — Gestoor 360 Municipal</span>
         <span>Emitido por: <strong>{{ emitido_por }}</strong> • IP: <strong>{{ emitido_ip }}</strong> • {{ dados.gerado_em_fmt }}</span>

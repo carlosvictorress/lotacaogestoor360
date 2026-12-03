@@ -368,9 +368,15 @@
         <div class="signatures-section">
             <div class="signature-block">
                 <div class="signature-wrapper">
+                    {% if assinatura_gestor and assinatura_gestor.usar_em_relatorios and assinatura_gestor.assinatura_b64 %}
+                    <img src="{{ assinatura_gestor.assinatura_b64 }}" alt="Assinatura Oficial" style="max-height: 48px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto -6px auto;">
+                    {% endif %}
                     <div class="signature-line"></div>
-                    <div class="signature-role">SECRETARIA MUNICIPAL DE EDUCAÇÃO</div>
-                    <div class="signature-detail">Secretária Municipal de Educação</div>
+                    <div class="signature-role">{{ (assinatura_gestor.nome_exibicao if (assinatura_gestor and assinatura_gestor.tem_gestor) else (f.secretaria_nome or 'SECRETARIA MUNICIPAL'))|upper }}</div>
+                    <div class="signature-detail">{{ (assinatura_gestor.carimbo_linha1 if (assinatura_gestor and assinatura_gestor.tem_gestor) else 'Secretário(a) Municipal') }}</div>
+                    {% if assinatura_gestor and assinatura_gestor.carimbo_linha2 %}
+                    <div class="signature-detail" style="font-size: 10px; color: #444;">{{ assinatura_gestor.carimbo_linha2 }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="signature-wrapper">
@@ -441,9 +447,15 @@
         <div class="signatures-section" style="margin-top: 60px;">
             <div class="signature-block" style="justify-content: center;">
                 <div class="signature-wrapper" style="width: 65%;">
+                    {% if assinatura_gestor and assinatura_gestor.usar_em_relatorios and assinatura_gestor.assinatura_b64 %}
+                    <img src="{{ assinatura_gestor.assinatura_b64 }}" alt="Assinatura Oficial" style="max-height: 52px; max-width: 220px; object-fit: contain; display: block; margin: 0 auto -6px auto;">
+                    {% endif %}
                     <div class="signature-line"></div>
-                    <div class="signature-role">SECRETARIA MUNICIPAL DE EDUCAÇÃO</div>
-                    <div class="signature-detail">Município de Valença do Piauí - Secretaria Municipal de Educação</div>
+                    <div class="signature-role">{{ (assinatura_gestor.nome_exibicao if (assinatura_gestor and assinatura_gestor.tem_gestor) else (f.secretaria_nome or 'SECRETARIA MUNICIPAL'))|upper }}</div>
+                    <div class="signature-detail">{{ (assinatura_gestor.carimbo_linha1 if (assinatura_gestor and assinatura_gestor.tem_gestor) else 'Município de Valença do Piauí - Secretaria Municipal') }}</div>
+                    {% if assinatura_gestor and assinatura_gestor.carimbo_linha2 %}
+                    <div class="signature-detail" style="font-size: 10px; color: #444;">{{ assinatura_gestor.carimbo_linha2 }}</div>
+                    {% endif %}
                 </div>
             </div>
         </div>

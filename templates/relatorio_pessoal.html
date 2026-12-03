@@ -84,7 +84,7 @@
                     <div class="p-6 md:p-8 border-b border-gray-100 dark:border-gray-800/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-gray-50/50 to-transparent dark:from-gray-900">
                         <div>
                             <div class="flex items-center gap-2 mb-1">
-                                <span class="text-[10px] uppercase font-bold tracking-widest text-blue-600 dark:text-blue-400">Secretaria Municipal de Educação</span>
+                                <span class="text-[10px] uppercase font-bold tracking-widest text-blue-600 dark:text-blue-400">{{ assinatura_gestor.secretaria_nome if assinatura_gestor else 'Secretaria Municipal' }}</span>
                             </div>
                             <h3 class="text-xl font-bold text-gray-900 dark:text-white tracking-tight">Relação Geral de Servidores</h3>
                             <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Listagem oficializada contendo identificação de cargo, lotações e meios de contato.</p>
@@ -149,6 +149,12 @@
                             </tbody>
                         </table>
                     </div>
+
+                    {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+                    <div class="px-6 pb-6">
+                        {% include '_bloco_assinatura_secretaria.html' %}
+                    </div>
+                    {% endif %}
 
                     <div class="p-6 border-t border-gray-100 dark:border-gray-800/60 bg-gray-50/30 dark:bg-gray-900/20 flex justify-between items-center text-[11px] font-medium text-gray-400 dark:text-gray-500">
                         <div>

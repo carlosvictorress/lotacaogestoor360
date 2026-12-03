@@ -82,6 +82,9 @@ PERMISSIONS: Dict[str, set] = {
     "manage_users": {"super_admin", "prefeito"},
     "manage_funcoes": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_locais": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
+    # Gestor/Secretário Titular & Modelo de Contrato por Secretaria (Super Admin, Prefeito e Secretário)
+    "manage_gestor_secretaria": {"super_admin", "prefeito", "secretario"},
+    "manage_modelo_contrato": {"super_admin", "prefeito", "secretario"},
     # Indicações Políticas / Padrinhos (BLOQUEADO para RH Secretaria)
     "manage_padrinhos": {"super_admin", "prefeito", "secretario", "estrategia_eleitoral"},
     "view_padrinhos": {"super_admin", "prefeito", "secretario", "estrategia_eleitoral"},

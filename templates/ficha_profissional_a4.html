@@ -309,9 +309,15 @@
                             <span style="font-weight: bold; display: block; text-transform: uppercase; font-size: 7.8pt;">{{ emitido_por }}</span>
                             <span style="font-size: 7.5pt;">RH / Responsável</span>
                         </div>
-                        <div style="flex: 1; text-align: center; border-top: 1px solid #000; padding-top: 1.5mm;">
-                            <span style="font-weight: bold; display: block; text-transform: uppercase; font-size: 7.8pt;">{{ rep.nome or (f.secretaria.nome if f.secretaria else 'SECRETARIA MUNICIPAL') }}</span>
-                            <span style="font-size: 7.5pt;">{{ rep.cargo or 'Secretário(a)' }}</span>
+                        <div style="flex: 1; text-align: center; border-top: 1px solid #000; padding-top: 1.5mm; position: relative;">
+                            {% if assinatura_gestor and assinatura_gestor.usar_em_relatorios and assinatura_gestor.assinatura_b64 %}
+                            <img src="{{ assinatura_gestor.assinatura_b64 }}" alt="Assinatura" style="max-height: 11mm; max-width: 48mm; object-fit: contain; position: absolute; left: 50%; transform: translateX(-50%); top: -11.5mm;">
+                            {% endif %}
+                            <span style="font-weight: bold; display: block; text-transform: uppercase; font-size: 7.8pt;">{{ (assinatura_gestor.nome_exibicao if (assinatura_gestor and assinatura_gestor.tem_gestor) else rep.nome) or (f.secretaria.nome if f.secretaria else 'SECRETARIA MUNICIPAL') }}</span>
+                            <span style="font-size: 7.5pt; display: block;">{{ (assinatura_gestor.carimbo_linha1 if (assinatura_gestor and assinatura_gestor.tem_gestor) else rep.cargo) or 'Secretário(a)' }}</span>
+                            {% if assinatura_gestor and assinatura_gestor.carimbo_linha2 %}
+                            <span style="font-size: 6.5pt; color: #475569; display: block;">{{ assinatura_gestor.carimbo_linha2 }}</span>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

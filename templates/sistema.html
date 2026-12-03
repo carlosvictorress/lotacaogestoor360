@@ -194,9 +194,11 @@
                         <span id="pdf_assinatura_1" style="font-weight: bold; display: block; text-transform: uppercase;"></span>
                         <span style="font-size: 8pt;">RH / Responsável</span>
                     </div>
-                    <div style="flex: 1; text-align: center; border-top: 1px solid #000; padding-top: 2mm;">
+                    <div style="flex: 1; text-align: center; border-top: 1px solid #000; padding-top: 2mm; position: relative;">
+                        <img id="pdf_assinatura_2_img" src="" alt="" style="display: none; max-height: 11mm; max-width: 48mm; object-fit: contain; position: absolute; left: 50%; transform: translateX(-50%); top: -11.5mm;">
                         <span id="pdf_assinatura_2" style="font-weight: bold; display: block; text-transform: uppercase;"></span>
-                        <span style="font-size: 8pt;">Secretário(a)</span>
+                        <span id="pdf_assinatura_2_cargo" style="font-size: 8pt; display: block;">Secretário(a)</span>
+                        <span id="pdf_assinatura_2_ato" style="font-size: 6.8pt; color: #475569; display: block;"></span>
                     </div>
                 </div>
             </div>
@@ -429,24 +431,10 @@
                         <h3 class="section-title dark:text-white mt-6"><i class="ph ph-briefcase text-purple-500 text-xl"></i> Vínculo & Lotação</h3>
                         <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                             <div class="md:col-span-2">
-                                <label class="form-label">Função*</label>
-                                <select id="funcao_id" name="funcao_id" class="form-input bg-white" required>
-                                    <option value="" disabled selected>Selecione a Função</option>
-                                    {% for f in funcoes_opcoes %}
-                                        <option value="{{ f.id }}">{{ f.nome }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div id="campo_crianca_assistida" class="md:col-span-2 hidden">
-                                <label class="form-label text-orange-600 dark:text-orange-400">Criança Assistida (Apoio Pedagógico)</label>
-                                <input type="text" id="crianca_assistida" name="crianca_assistida" class="form-input uppercase border-orange-300 focus:border-orange-500 focus:ring-orange-200 dark:border-orange-700 dark:bg-orange-900/20" oninput="this.value=this.value.toUpperCase()">
-                            </div>
-                            
-                            <div class="md:col-span-2">
                                 <label class="form-label">Lotação (Secretaria)*</label>
                                 {% if is_global_scope %}
-                                <select id="secretaria_id" name="secretaria_id" class="form-input bg-yellow-50 dark:bg-gray-700" required>
-                                    <option value="" disabled selected>Selecione a Secretaria</option>
+                                <select id="secretaria_id" name="secretaria_id" onchange="filtrarEstruturaPorSecretaria(this.value)" class="form-input bg-yellow-50 dark:bg-gray-700" required>
+                                    <option value="" disabled selected>Selecione a Secretaria primeiro...</option>
                                     {% for sec in secretarias_opcoes %}
                                         <option value="{{ sec.id }}">{{ sec.nome }}</option>
                                     {% endfor %}
@@ -455,13 +443,27 @@
                                 <input type="text" id="lotacao_texto" name="lotacao_texto" value="{{ nome_secretaria }}" readonly class="form-input bg-gray-100 text-gray-500 cursor-not-allowed dark:bg-gray-700 dark:text-gray-400">
                                 {% endif %}
                             </div>
-                            
+
+                            <div class="md:col-span-2">
+                                <label class="form-label">Função*</label>
+                                <select id="funcao_id" name="funcao_id" class="form-input bg-white" required>
+                                    <option value="" disabled selected>{{ 'Selecione a Secretaria primeiro...' if is_global_scope else 'Selecione a Função' }}</option>
+                                    {% for f in funcoes_opcoes %}
+                                        <option value="{{ f.id }}" data-secretaria-id="{{ f.secretaria_id or '' }}" data-compartilhada="{{ '1' if f.compartilhada else '0' }}">{{ f.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div id="campo_crianca_assistida" class="md:col-span-2 hidden">
+                                <label class="form-label text-orange-600 dark:text-orange-400">Criança Assistida (Apoio Pedagógico)</label>
+                                <input type="text" id="crianca_assistida" name="crianca_assistida" class="form-input uppercase border-orange-300 focus:border-orange-500 focus:ring-orange-200 dark:border-orange-700 dark:bg-orange-900/20" oninput="this.value=this.value.toUpperCase()">
+                            </div>
+
                             <div class="md:col-span-2">
                                 <label class="form-label">Local de Trabalho*</label>
                                 <select id="local_trabalho_id" name="local_trabalho_id" class="form-input bg-white" required>
-                                    <option value="" disabled selected>Selecione o Local</option>
+                                    <option value="" disabled selected>{{ 'Selecione a Secretaria primeiro...' if is_global_scope else 'Selecione o Local' }}</option>
                                     {% for l in locais_opcoes %}
-                                        <option value="{{ l.id }}">{{ l.nome }}</option>
+                                        <option value="{{ l.id }}" data-secretaria-id="{{ l.secretaria_id or '' }}">{{ l.nome }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -1037,11 +1039,15 @@
             document.getElementById('contato_emergencia_tel').value = data.contato_emergencia_tel; 
 
             // SESSÃO 4
-            document.getElementById('funcao_id').value = data.funcao_id;
-            document.getElementById('crianca_assistida').value = data.crianca_assistida;
-            const lotElem = document.getElementById('secretaria_id'); 
-            if(lotElem) { lotElem.value = data.secretaria_id; }
-            document.getElementById('local_trabalho_id').value = data.local_trabalho_id; 
+            const lotElem = document.getElementById('secretaria_id');
+            if (lotElem) {
+                lotElem.value = data.secretaria_id || '';
+                filtrarEstruturaPorSecretaria(data.secretaria_id, data.funcao_id, data.local_trabalho_id);
+            } else {
+                document.getElementById('funcao_id').value = data.funcao_id || '';
+                document.getElementById('local_trabalho_id').value = data.local_trabalho_id || '';
+            }
+            document.getElementById('crianca_assistida').value = data.crianca_assistida; 
             document.getElementById('tipo_vinculo').value = data.tipo_vinculo; 
             document.getElementById('classe').value = data.classe; 
             document.getElementById('contracheque').value = data.contracheque; 
@@ -1187,7 +1193,29 @@
             setTxt('pdf_nome_secretaria', data.lotacao_nome);
             setTxt('pdf_assinatura_servidor', data.nome);
             setTxt('pdf_assinatura_1', data.lotacao_nome);
-            setTxt('pdf_assinatura_2', data.lotacao_nome);
+            const assinMapa = window.ASSINATURAS_POR_SECRETARIA || {};
+            const assinSec = data.secretaria_id ? assinMapa[String(data.secretaria_id)] : Object.values(assinMapa)[0];
+            if (assinSec && assinSec.tem_gestor && assinSec.usar_em_relatorios) {
+                setTxt('pdf_assinatura_2', assinSec.nome_exibicao || assinSec.nome_completo || data.lotacao_nome);
+                setTxt('pdf_assinatura_2_cargo', assinSec.carimbo_linha1 || assinSec.cargo_oficial || 'Secretário(a)');
+                setTxt('pdf_assinatura_2_ato', assinSec.carimbo_linha2 || '');
+                const imgAss2 = document.getElementById('pdf_assinatura_2_img');
+                if (imgAss2) {
+                    if (assinSec.assinatura_b64) {
+                        imgAss2.src = assinSec.assinatura_b64;
+                        imgAss2.style.display = 'block';
+                    } else {
+                        imgAss2.src = '';
+                        imgAss2.style.display = 'none';
+                    }
+                }
+            } else {
+                setTxt('pdf_assinatura_2', data.lotacao_nome);
+                setTxt('pdf_assinatura_2_cargo', 'Secretário(a)');
+                setTxt('pdf_assinatura_2_ato', '');
+                const imgAss2 = document.getElementById('pdf_assinatura_2_img');
+                if (imgAss2) imgAss2.style.display = 'none';
+            }
 
             const dataHoje = new Date();
             const dataFormatada = `${String(dataHoje.getDate()).padStart(2, '0')}/${String(dataHoje.getMonth() + 1).padStart(2, '0')}/${dataHoje.getFullYear()}`;
@@ -1308,20 +1336,74 @@
             imprimirHistorico(data);
         }
 
+        window.ASSINATURAS_POR_SECRETARIA = {{ (assinaturas_por_secretaria or {})|tojson }};
+
         const funcaoSelect = document.getElementById('funcao_id');
+        const localSelect = document.getElementById('local_trabalho_id');
         const campoCrianca = document.getElementById('campo_crianca_assistida');
         const inputCrianca = document.getElementById('crianca_assistida');
         const funcaoApoioId = '{{ funcao_apoio_id }}';
 
+        function filtrarEstruturaPorSecretaria(secId, manterFuncaoId = null, manterLocalId = null) {
+            const secStr = secId ? String(secId) : '';
+            if (funcaoSelect) {
+                const atualFn = manterFuncaoId != null ? String(manterFuncaoId) : String(funcaoSelect.value || '');
+                let atualVisivel = false;
+                Array.from(funcaoSelect.options).forEach((opt) => {
+                    if (!opt.value) {
+                        opt.textContent = secStr ? 'Selecione a Função' : 'Selecione a Secretaria primeiro...';
+                        return;
+                    }
+                    const optSec = opt.dataset.secretariaId || '';
+                    const isComp = opt.dataset.compartilhada === '1';
+                    const match = Boolean(secStr) && (optSec === secStr || isComp || !optSec);
+                    const forceKeep = Boolean(manterFuncaoId != null && String(opt.value) === atualFn);
+                    const visible = match || forceKeep;
+                    opt.hidden = !visible;
+                    opt.disabled = !visible;
+                    if (visible && String(opt.value) === atualFn) atualVisivel = true;
+                });
+                funcaoSelect.value = atualVisivel ? atualFn : '';
+            }
+            if (localSelect) {
+                const atualLoc = manterLocalId != null ? String(manterLocalId) : String(localSelect.value || '');
+                let atualLocVisivel = false;
+                Array.from(localSelect.options).forEach((opt) => {
+                    if (!opt.value) {
+                        opt.textContent = secStr ? 'Selecione o Local' : 'Selecione a Secretaria primeiro...';
+                        return;
+                    }
+                    const optSec = opt.dataset.secretariaId || '';
+                    const match = Boolean(secStr) && (optSec === secStr || !optSec);
+                    const forceKeep = Boolean(manterLocalId != null && String(opt.value) === atualLoc);
+                    const visible = match || forceKeep;
+                    opt.hidden = !visible;
+                    opt.disabled = !visible;
+                    if (visible && String(opt.value) === atualLoc) atualLocVisivel = true;
+                });
+                localSelect.value = atualLocVisivel ? atualLoc : '';
+            }
+            toggleApoioField();
+        }
+
         function toggleApoioField() {
-            if (funcaoApoioId && funcaoSelect.value === funcaoApoioId) {
+            const optTxt = (funcaoSelect && funcaoSelect.selectedIndex >= 0)
+                ? String(funcaoSelect.options[funcaoSelect.selectedIndex].text || '').toUpperCase()
+                : '';
+            const isCuidador = (funcaoApoioId && funcaoSelect && funcaoSelect.value === funcaoApoioId)
+                || optTxt.includes('CUIDADOR')
+                || optTxt.includes('APOIO ESCOLAR');
+            if (isCuidador) {
                 campoCrianca.classList.remove('hidden');
             } else {
                 campoCrianca.classList.add('hidden');
-                inputCrianca.value = ''; 
+                inputCrianca.value = '';
             }
         }
-        funcaoSelect.addEventListener('change', toggleApoioField);
+        if (funcaoSelect) funcaoSelect.addEventListener('change', toggleApoioField);
+        if (document.getElementById('secretaria_id')) {
+            filtrarEstruturaPorSecretaria(document.getElementById('secretaria_id').value);
+        }
 
         function filtrarTabelaFichas() {
             const input = document.getElementById("inputBuscaFicha");

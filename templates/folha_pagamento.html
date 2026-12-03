@@ -255,6 +255,11 @@
                             </tbody>
                         </table>
                     </div>
+                    {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+                    <div class="px-8 pb-8 pt-4">
+                        {% include '_bloco_assinatura_secretaria.html' %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
             {% else %}

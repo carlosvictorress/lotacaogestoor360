@@ -15,6 +15,7 @@ import base64
 import hashlib
 import io
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 from xml.sax.saxutils import escape
 
@@ -232,7 +233,23 @@ def _build_styles() -> Dict[str, ParagraphStyle]:
     }
 
 
-def _timbre_flowable(timbre_path: Optional[str]) -> Optional[Image]:
+def _timbre_flowable(timbre_path: Optional[str], timbre_b64: Optional[str] = None) -> Optional[Image]:
+    if timbre_b64 and isinstance(timbre_b64, str):
+        try:
+            b64_part = timbre_b64.split(",", 1)[1] if "," in timbre_b64 else timbre_b64
+            raw = base64.b64decode(b64_part)
+            img = Image(io.BytesIO(raw))
+            max_w = 174 * mm
+            max_h = 24 * mm
+            iw, ih = img.imageWidth, img.imageHeight
+            if iw > 0 and ih > 0:
+                ratio = min(max_w / iw, max_h / ih)
+                img.drawWidth = iw * ratio
+                img.drawHeight = ih * ratio
+            img.hAlign = "CENTER"
+            return img
+        except Exception:
+            pass
     if not timbre_path or not os.path.isfile(timbre_path):
         return None
     try:
@@ -248,6 +265,21 @@ def _timbre_flowable(timbre_path: Optional[str]) -> Optional[Image]:
         return img
     except Exception:
         return None
+
+
+_CLAUSULA_LEAD_RE = re.compile(
+    r"^((?:CLÁUSULA|CLAUSULA|PARÁGRAFO|PARAGRAFO)\s+[^–:\-]{1,40})(\s*[–:\-]\s*)(.*)$",
+    re.IGNORECASE,
+)
+
+
+def _formatar_paragrafo_clausula(txt: str) -> str:
+    """Escapa XML e destaca em negrito o prefixo jurídico (CLÁUSULA X – / PARÁGRAFO Y –)."""
+    s = (txt or "").strip()
+    m = _CLAUSULA_LEAD_RE.match(s)
+    if m:
+        return f"<b>{_esc(m.group(1))}</b>{_esc(m.group(2))}{_esc(m.group(3))}"
+    return _esc(s)
 
 
 def _assinatura_img_flowable(data_uri: Optional[str], max_w_mm: float = 54.0, max_h_mm: float = 16.0) -> Optional[Image]:
@@ -373,8 +405,10 @@ def _montar_corpo_contrato_story(
     selo_eletronico: Optional[Dict[str, Any]] = None,
 ) -> List[Any]:
     story: List[Any] = []
+    modelo_render = contrato.get("modelo_render") if isinstance(contrato.get("modelo_render"), dict) else None
+    timbre_b64 = modelo_render.get("timbre_b64") if modelo_render else None
 
-    timbre = _timbre_flowable(timbre_path)
+    timbre = _timbre_flowable(timbre_path, timbre_b64=timbre_b64)
     if timbre:
         story.append(timbre)
         story.append(Spacer(1, 4 * mm))
@@ -392,270 +426,315 @@ def _montar_corpo_contrato_story(
     num_contrato = contrato.get("num_contrato") or ""
     versao = int(contrato.get("versao") or 1)
     versao_txt = f" (Versão {versao})" if versao > 1 else ""
-
-    story.append(
-        Paragraph(
-            f"CONTRATO ADMINISTRATIVO Nº {_esc(num_contrato)}{_esc(versao_txt)}",
-            styles["title"],
-        )
-    )
-
-    # Ementa à direita (mesmo padrão visual do contrato oficial)
-    ementa_txt = (
-        f"CONTRATO DE PRESTAÇÃO DE SERVIÇOS TEMPORÁRIO FIRMADO ENTRE O "
-        f"{_esc(municipio_nome.upper())} – {_esc(secretaria_nome.upper())} E "
-        f"{_esc((contrato.get('contratado_nome') or '').upper())} PARA ATUAÇÃO COMO "
-        f"{_esc((contrato.get('funcao_nome') or '').upper())}, NOS TERMOS DO ART. 37, "
-        f"INCISO IX DA CONSTITUIÇÃO FEDERAL."
-    )
-    tbl_ementa = Table(
-        [["", Paragraph(ementa_txt, styles["ementa"])]],
-        colWidths=[70 * mm, 104 * mm],
-    )
-    tbl_ementa.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
-    story.append(tbl_ementa)
-    story.append(Spacer(1, 4 * mm))
-
     rep_cargo = contrato.get("representante_cargo") or f"Secretário(a) de {secretaria_nome}"
-    preambulo = (
-        f"Pelo presente instrumento particular, de um lado o "
-        f"<b>{_esc(municipio_nome.upper())} – {_esc(secretaria_nome.upper())}</b>, "
-        f"CNPJ de Nº {_esc(secretaria_cnpj)}, com sede na {_esc(secretaria_endereco)}, "
-        f"representada neste ato por {_esc(rep_cargo)}, o(a) Sr.(a) {_esc(contrato.get('representante_nome') or '')}, "
-        f"CPF/RG de nº {_esc(contrato.get('representante_rg_cpf') or '')}, residente e domiciliado(a) na "
-        f"{_esc(contrato.get('representante_endereco') or '')}, doravante denominado <b>CONTRATANTE</b>, "
-        f"e de outro lado o(a) Sr.(a) {_esc(contrato.get('contratado_nome') or '')}, "
-        f"{_esc(contrato.get('contratado_nacionalidade') or 'brasileiro(a)')}, "
-        f"{_esc(contrato.get('contratado_naturalidade') or 'piauiense')}, "
-        f"{_esc(contrato.get('contratado_estado_civil') or 'solteiro(a)')}, "
-        f"inscrito(a) com RG nº {_esc(contrato.get('contratado_rg') or '')} e "
-        f"CPF nº {_esc(contrato.get('contratado_cpf') or '')}, residente e domiciliado(a) na "
-        f"{_esc(contrato.get('contratado_endereco') or '')}, doravante denominado <b>CONTRATADO</b>, "
-        f"têm, entre si, justo e contratado, com base no que dispõe o Art. 37, inciso IX da Constituição Federal, "
-        f"mediante as cláusulas e condições que seguem:"
-    )
-    story.append(Paragraph(preambulo, styles["body_indent"]))
+    gestor_ass = contrato.get("gestor_assinatura") if isinstance(contrato.get("gestor_assinatura"), dict) else {}
 
-    # Cláusulas 1 a 12
-    story.append(Paragraph("1 – DO OBJETO", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA PRIMEIRA</b> – O objeto do presente contrato é a contratação do Servidor Temporário para "
-            f"atender ao Excepcional Interesse Público, para a prestação de serviços na função de "
-            f"{_esc(contrato.get('funcao_nome') or '')}, atendidas as determinações da {_esc(secretaria_nome)}, "
-            f"conforme Constituição Federal, artigo 37, inciso IX.",
-            styles["clause"],
-        )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO ÚNICO</b> – Os trabalhos serão desenvolvidos em estrita observância às cláusulas deste "
-            "contrato, principalmente no tocante às obrigações do CONTRATADO.",
-            styles["clause"],
-        )
-    )
+    if modelo_render and modelo_render.get("clausulas"):
+        titulo_doc = (modelo_render.get("titulo") or f"CONTRATO ADMINISTRATIVO Nº {num_contrato}").strip()
+        story.append(Paragraph(f"{_esc(titulo_doc)}{_esc(versao_txt)}", styles["title"]))
 
-    story.append(Paragraph("2 – DO PREÇO", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA SEGUNDA</b> – A CONTRATANTE pagará ao CONTRATADO o valor mensal de "
-            f"{_esc(contrato.get('remuneracao_formatada') or 'R$0,00')} ({_esc(contrato.get('remuneracao_extenso') or '')}).",
-            styles["clause"],
-        )
-    )
-    story.append(
-        Paragraph(
-            "Pelos serviços contratados, estando incluídos nos mesmos todos os insumos, taxas, encargos e demais despesas;",
-            styles["clause"],
-        )
-    )
+        ementa_txt = (modelo_render.get("ementa") or "").strip()
+        if ementa_txt:
+            tbl_ementa = Table(
+                [["", Paragraph(_esc(ementa_txt), styles["ementa"])]],
+                colWidths=[70 * mm, 104 * mm],
+            )
+            tbl_ementa.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+            story.append(tbl_ementa)
+            story.append(Spacer(1, 4 * mm))
 
-    story.append(Paragraph("3 – DA JORNADA DE TRABALHO", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA TERCEIRA</b> – A jornada de trabalho do CONTRATADO durante a vigência do presente contrato é de "
-            f"{_esc(contrato.get('jornada_trabalho') or '')};",
-            styles["clause"],
-        )
-    )
+        preambulo_txt = (modelo_render.get("preambulo") or "").strip()
+        if preambulo_txt:
+            story.append(Paragraph(_esc(preambulo_txt), styles["body_indent"]))
 
-    story.append(Paragraph("4 – DO PRAZO", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA QUARTA</b> – O contratado trabalhará em caráter de excepcionalidade, contados a partir de "
-            f"{_esc(contrato.get('dt_inicio_extenso') or '')} a {_esc(contrato.get('dt_termino_extenso') or '')}.",
-            styles["clause"],
-        )
-    )
+        for cl in modelo_render.get("clausulas") or []:
+            tit_cl = (cl.get("titulo") or "").strip()
+            if tit_cl:
+                story.append(Paragraph(_esc(tit_cl), styles["heading"]))
+            for par in cl.get("paragrafos") or []:
+                p_limpo = (par or "").strip()
+                if not p_limpo:
+                    continue
+                if re.match(r"^(?:[IVXLC]+\s*[-–]|[a-z]\))\s+", p_limpo):
+                    story.append(Paragraph(_esc(p_limpo), styles["item"]))
+                else:
+                    story.append(Paragraph(_formatar_paragrafo_clausula(p_limpo), styles["clause"]))
 
-    # PÁGINA 2 (espelha exatamente a paginação oficial do contrato_documento.html)
-    story.append(PageBreak())
-    t2 = _timbre_flowable(timbre_path)
-    if t2:
-        story.append(t2)
-        story.append(Spacer(1, 3 * mm))
-
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO ÚNICO</b> – O presente contrato poderá ser rescindido a qualquer tempo por acordo entre as partes, "
-            "ou unilateralmente pela CONTRATANTE no caso de o CONTRATADO deixar de cumprir qualquer uma das suas cláusulas, "
-            "devendo prevalecer em todos os casos o interesse público.",
-            styles["clause"],
+        local_cidade = (modelo_render.get("local_assinatura_cidade") or f"{municipio_cidade}/{municipio_uf}").strip()
+        story.append(Spacer(1, 5 * mm))
+        story.append(
+            Paragraph(
+                f"{_esc(local_cidade)}, {_esc(contrato.get('dt_assinatura_extenso') or '')}.",
+                styles["center_bold"],
+            )
         )
-    )
-
-    story.append(Paragraph("5 – DA EXECUÇÃO DOS SERVIÇOS", styles["heading"]))
-    story.append(
-        Paragraph(
-            "<b>CLÁUSULA QUINTA</b> – Na execução dos serviços o CONTRATADO se obriga a respeitar, rigorosamente, durante o "
-            "período de vigência deste contrato as normas de higiene e segurança, por cujos encargos responderá unilateralmente, "
-            "devendo observar também os requisitos de qualidade, determinados pelo CONTRATANTE, através do setor responsável "
-            "pela fiscalização, aprovação e liberação do serviço.",
-            styles["clause"],
+        story.append(Spacer(1, 8 * mm))
+    else:
+        story.append(
+            Paragraph(
+                f"CONTRATO ADMINISTRATIVO Nº {_esc(num_contrato)}{_esc(versao_txt)}",
+                styles["title"],
+            )
         )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO ÚNICO</b>: O CONTRATADO, sem prejuízo de sua responsabilidade, deverá comunicar à fiscalização do "
-            "CONTRATANTE, por escrito, qualquer anormalidade verificada na execução ou no controle dos serviços, bem como "
-            "qualquer fato que possa colocar em risco a segurança e a qualidade dos mesmos e sua execução dentro do prazo pactuado.",
-            styles["clause"],
-        )
-    )
 
-    story.append(Paragraph("6 – DAS OBRIGAÇÕES DO CONTRATANTE", styles["heading"]))
-    story.append(Paragraph("<b>CLÁUSULA SEXTA</b> – São obrigações da CONTRATANTE:", styles["clause"]))
-    story.append(Paragraph("I - Fornecer elementos necessários à realização do objeto deste contrato;", styles["item"]))
-    story.append(Paragraph("II - Receber os serviços, procedendo-lhe a vistoria necessária e compatível com o objeto deste;", styles["item"]))
-    story.append(Paragraph("III - Efetuar a retenção da contribuição previdenciária obrigatória sobre sua remuneração, para os fins da Lei 8.212/91 e Lei 8.213/91.", styles["item"]))
-
-    story.append(Paragraph("7 – DAS OBRIGAÇÕES DO CONTRATADO", styles["heading"]))
-    story.append(Paragraph("<b>CLÁUSULA SÉTIMA</b> – São obrigações do CONTRATADO:", styles["clause"]))
-    story.append(Paragraph("I - Todas as despesas referentes ao objeto deste contrato, mão de obra, locomoção, seguro de acidente, impostos federais, estaduais e municipais, contribuições previdenciárias, encargos trabalhistas e quaisquer outras que forem devidas, relativamente à execução dos serviços ora contratados;", styles["item"]))
-    story.append(Paragraph("II - Executar serviços ora contratados com esmero e dentro da melhor técnica, responsabilizando-se por quaisquer erros, falhas ou imperfeições que porventura ocorram;", styles["item"]))
-    story.append(Paragraph("III - Responsabilizar-se pelos danos causados diretamente à Administração ou a terceiros, decorrentes de seus serviços;", styles["item"]))
-    story.append(Paragraph("IV - Sujeitar-se à mais ampla e irrestrita fiscalização por parte do CONTRATANTE, prestando todos os esclarecimentos solicitados e atendendo às reclamações solicitadas;", styles["item"]))
-
-    # PÁGINA 3
-    story.append(PageBreak())
-    t3 = _timbre_flowable(timbre_path)
-    if t3:
-        story.append(t3)
-        story.append(Spacer(1, 3 * mm))
-
-    story.append(Paragraph("8 – DA DOTAÇÃO ORÇAMENTÁRIA", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA OITAVA</b> – As despesas decorrentes do presente contrato correrão por conta de recursos "
-            f"orçamentários consignados no Orçamento Anual do Município do exercício de {_esc(contrato.get('ano_exercicio') or '')}, "
-            f"mais especificamente dos recursos do Fundo Nacional de Desenvolvimento da Educação (FUNDEB); Fundo de Participação "
-            f"dos Municípios (FPM); do Imposto sobre a Propriedade de Veículos Automotores (IPVA); do Imposto sobre a Circulação "
-            f"de Mercadorias e Serviços (ICMS) e da Arrecadação Própria do Município.",
-            styles["clause"],
+        # Ementa à direita (mesmo padrão visual do contrato oficial)
+        ementa_txt = (
+            f"CONTRATO DE PRESTAÇÃO DE SERVIÇOS TEMPORÁRIO FIRMADO ENTRE O "
+            f"{_esc(municipio_nome.upper())} – {_esc(secretaria_nome.upper())} E "
+            f"{_esc((contrato.get('contratado_nome') or '').upper())} PARA ATUAÇÃO COMO "
+            f"{_esc((contrato.get('funcao_nome') or '').upper())}, NOS TERMOS DO ART. 37, "
+            f"INCISO IX DA CONSTITUIÇÃO FEDERAL."
         )
-    )
+        tbl_ementa = Table(
+            [["", Paragraph(ementa_txt, styles["ementa"])]],
+            colWidths=[70 * mm, 104 * mm],
+        )
+        tbl_ementa.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+        story.append(tbl_ementa)
+        story.append(Spacer(1, 4 * mm))
 
-    story.append(Paragraph("9 – DAS PENALIDADES", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA NONA</b> – Se o CONTRATADO não satisfazer os compromissos assumidos serão aplicadas as penalidades "
-            f"previstas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)} e demais normas administrativas aplicáveis.",
-            styles["clause"],
+        preambulo = (
+            f"Pelo presente instrumento particular, de um lado o "
+            f"<b>{_esc(municipio_nome.upper())} – {_esc(secretaria_nome.upper())}</b>, "
+            f"CNPJ de Nº {_esc(secretaria_cnpj)}, com sede na {_esc(secretaria_endereco)}, "
+            f"representada neste ato por {_esc(rep_cargo)}, o(a) Sr.(a) {_esc(contrato.get('representante_nome') or '')}, "
+            f"CPF/RG de nº {_esc(contrato.get('representante_rg_cpf') or '')}, residente e domiciliado(a) na "
+            f"{_esc(contrato.get('representante_endereco') or '')}, doravante denominado <b>CONTRATANTE</b>, "
+            f"e de outro lado o(a) Sr.(a) {_esc(contrato.get('contratado_nome') or '')}, "
+            f"{_esc(contrato.get('contratado_nacionalidade') or 'brasileiro(a)')}, "
+            f"{_esc(contrato.get('contratado_naturalidade') or 'piauiense')}, "
+            f"{_esc(contrato.get('contratado_estado_civil') or 'solteiro(a)')}, "
+            f"inscrito(a) com RG nº {_esc(contrato.get('contratado_rg') or '')} e "
+            f"CPF nº {_esc(contrato.get('contratado_cpf') or '')}, residente e domiciliado(a) na "
+            f"{_esc(contrato.get('contratado_endereco') or '')}, doravante denominado <b>CONTRATADO</b>, "
+            f"têm, entre si, justo e contratado, com base no que dispõe o Art. 37, inciso IX da Constituição Federal, "
+            f"mediante as cláusulas e condições que seguem:"
         )
-    )
+        story.append(Paragraph(preambulo, styles["body_indent"]))
 
-    story.append(Paragraph("10 – DA RESCISÃO", styles["heading"]))
-    story.append(Paragraph("<b>CLÁUSULA DÉCIMA</b> – Este contrato estará rescindido, automaticamente:", styles["clause"]))
-    story.append(Paragraph("a) No final do prazo estipulado na Cláusula Quarta, desde que não tenha ocorrido prorrogação;", styles["item"]))
-    story.append(Paragraph(f"b) Se a parte CONTRATADA incidir em qualquer das faltas arroladas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)}.", styles["item"]))
+        # Cláusulas 1 a 12
+        story.append(Paragraph("1 – DO OBJETO", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA PRIMEIRA</b> – O objeto do presente contrato é a contratação do Servidor Temporário para "
+                f"atender ao Excepcional Interesse Público, para a prestação de serviços na função de "
+                f"{_esc(contrato.get('funcao_nome') or '')}, atendidas as determinações da {_esc(secretaria_nome)}, "
+                f"conforme Constituição Federal, artigo 37, inciso IX.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO ÚNICO</b> – Os trabalhos serão desenvolvidos em estrita observância às cláusulas deste "
+                "contrato, principalmente no tocante às obrigações do CONTRATADO.",
+                styles["clause"],
+            )
+        )
 
-    story.append(Paragraph("11 – DAS DISPOSIÇÕES GERAIS", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA DÉCIMA PRIMEIRA</b> – Além das cláusulas que compõem o presente contrato, ficam sujeitas as partes "
-            f"às normas previstas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)}.",
-            styles["clause"],
+        story.append(Paragraph("2 – DO PREÇO", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA SEGUNDA</b> – A CONTRATANTE pagará ao CONTRATADO o valor mensal de "
+                f"{_esc(contrato.get('remuneracao_formatada') or 'R$0,00')} ({_esc(contrato.get('remuneracao_extenso') or '')}).",
+                styles["clause"],
+            )
         )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO PRIMEIRO</b> – O CONTRATADO assume exclusiva responsabilidade pelo cumprimento de todas as obrigações "
-            "decorrentes da execução deste contrato, sejam estas de natureza trabalhistas, previdenciária, civil ou fiscal, "
-            "inexistindo solidariedade do CONTRATANTE relativamente a esses encargos, inclusive os que eventualmente advirem de "
-            "prejuízos causados a terceiros.",
-            styles["clause"],
+        story.append(
+            Paragraph(
+                "Pelos serviços contratados, estando incluídos nos mesmos todos os insumos, taxas, encargos e demais despesas;",
+                styles["clause"],
+            )
         )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO SEGUNDO</b> – O CONTRATADO assumirá inteira responsabilidade por todos os prejuízos que venha, "
-            "dolosa ou culposamente, causar ao Município quando da prestação dos serviços.",
-            styles["clause"],
-        )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO TERCEIRO</b> – O CONTRATADO prestará todos os esclarecimentos que forem solicitados pelo Município, "
-            "cujas reclamações se obriga a atender, prontamente.",
-            styles["clause"],
-        )
-    )
-    story.append(
-        Paragraph(
-            "<b>PARÁGRAFO QUARTO</b> – No caso de recusa no atendimento de qualquer reclamação, independentemente das sanções "
-            "cabíveis, o Município poderá confiar a outrem a prestação dos serviços não executados, notificando brevemente ao "
-            "CONTRATADO, descontando o seu custo de uma só vez, no primeiro pagamento subsequente ou no valor da garantia, "
-            "sem que a mesma possa impugnar seu valor.",
-            styles["clause"],
-        )
-    )
 
-    # PÁGINA 4 (Foro, Data, Assinaturas e Testemunhas)
-    story.append(PageBreak())
-    t4 = _timbre_flowable(timbre_path)
-    if t4:
-        story.append(t4)
-        story.append(Spacer(1, 3 * mm))
-
-    story.append(Paragraph("12 – DO FORO", styles["heading"]))
-    story.append(
-        Paragraph(
-            f"<b>CLÁUSULA DÉCIMA SEGUNDA</b> – Fica eleito o FORO da Comarca de {_esc(municipio_cidade)} – {_esc(municipio_uf)}, "
-            f"com expressa renúncia de qualquer outro, para serem dirimidas quaisquer dúvidas pertinentes ao presente contrato.",
-            styles["clause"],
+        story.append(Paragraph("3 – DA JORNADA DE TRABALHO", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA TERCEIRA</b> – A jornada de trabalho do CONTRATADO durante a vigência do presente contrato é de "
+                f"{_esc(contrato.get('jornada_trabalho') or '')};",
+                styles["clause"],
+            )
         )
-    )
-    story.append(
-        Paragraph(
-            "As partes firmam o presente instrumento em igual teor e forma, obrigando-se por si e seus sucessores ao fiel "
-            "cumprimento do que ora ficou ajustado.",
-            styles["clause"],
-        )
-    )
 
-    story.append(Spacer(1, 5 * mm))
-    story.append(
-        Paragraph(
-            f"{_esc(municipio_cidade)}/{_esc(municipio_uf)}, {_esc(contrato.get('dt_assinatura_extenso') or '')}.",
-            styles["center_bold"],
+        story.append(Paragraph("4 – DO PRAZO", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA QUARTA</b> – O contratado trabalhará em caráter de excepcionalidade, contados a partir de "
+                f"{_esc(contrato.get('dt_inicio_extenso') or '')} a {_esc(contrato.get('dt_termino_extenso') or '')}.",
+                styles["clause"],
+            )
         )
-    )
-    story.append(Spacer(1, 8 * mm))
 
-    # Bloco de assinaturas (Contratante com assinatura fixa da Secretaria quando configurada)
+        # PÁGINA 2 (espelha exatamente a paginação oficial do contrato_documento.html)
+        story.append(PageBreak())
+        t2 = _timbre_flowable(timbre_path, timbre_b64=timbre_b64)
+        if t2:
+            story.append(t2)
+            story.append(Spacer(1, 3 * mm))
+
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO ÚNICO</b> – O presente contrato poderá ser rescindido a qualquer tempo por acordo entre as partes, "
+                "ou unilateralmente pela CONTRATANTE no caso de o CONTRATADO deixar de cumprir qualquer uma das suas cláusulas, "
+                "devendo prevalecer em todos os casos o interesse público.",
+                styles["clause"],
+            )
+        )
+
+        story.append(Paragraph("5 – DA EXECUÇÃO DOS SERVIÇOS", styles["heading"]))
+        story.append(
+            Paragraph(
+                "<b>CLÁUSULA QUINTA</b> – Na execução dos serviços o CONTRATADO se obriga a respeitar, rigorosamente, durante o "
+                "período de vigência deste contrato as normas de higiene e segurança, por cujos encargos responderá unilateralmente, "
+                "devendo observar também os requisitos de qualidade, determinados pelo CONTRATANTE, através do setor responsável "
+                "pela fiscalização, aprovação e liberação do serviço.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO ÚNICO</b>: O CONTRATADO, sem prejuízo de sua responsabilidade, deverá comunicar à fiscalização do "
+                "CONTRATANTE, por escrito, qualquer anormalidade verificada na execução ou no controle dos serviços, bem como "
+                "qualquer fato que possa colocar em risco a segurança e a qualidade dos mesmos e sua execução dentro do prazo pactuado.",
+                styles["clause"],
+            )
+        )
+
+        story.append(Paragraph("6 – DAS OBRIGAÇÕES DO CONTRATANTE", styles["heading"]))
+        story.append(Paragraph("<b>CLÁUSULA SEXTA</b> – São obrigações da CONTRATANTE:", styles["clause"]))
+        story.append(Paragraph("I - Fornecer elementos necessários à realização do objeto deste contrato;", styles["item"]))
+        story.append(Paragraph("II - Receber os serviços, procedendo-lhe a vistoria necessária e compatível com o objeto deste;", styles["item"]))
+        story.append(Paragraph("III - Efetuar a retenção da contribuição previdenciária obrigatória sobre sua remuneração, para os fins da Lei 8.212/91 e Lei 8.213/91.", styles["item"]))
+
+        story.append(Paragraph("7 – DAS OBRIGAÇÕES DO CONTRATADO", styles["heading"]))
+        story.append(Paragraph("<b>CLÁUSULA SÉTIMA</b> – São obrigações do CONTRATADO:", styles["clause"]))
+        story.append(Paragraph("I - Todas as despesas referentes ao objeto deste contrato, mão de obra, locomoção, seguro de acidente, impostos federais, estaduais e municipais, contribuições previdenciárias, encargos trabalhistas e quaisquer outras que forem devidas, relativamente à execução dos serviços ora contratados;", styles["item"]))
+        story.append(Paragraph("II - Executar serviços ora contratados com esmero e dentro da melhor técnica, responsabilizando-se por quaisquer erros, falhas ou imperfeições que porventura ocorram;", styles["item"]))
+        story.append(Paragraph("III - Responsabilizar-se pelos danos causados diretamente à Administração ou a terceiros, decorrentes de seus serviços;", styles["item"]))
+        story.append(Paragraph("IV - Sujeitar-se à mais ampla e irrestrita fiscalização por parte do CONTRATANTE, prestando todos os esclarecimentos solicitados e atendendo às reclamações solicitadas;", styles["item"]))
+
+        # PÁGINA 3
+        story.append(PageBreak())
+        t3 = _timbre_flowable(timbre_path, timbre_b64=timbre_b64)
+        if t3:
+            story.append(t3)
+            story.append(Spacer(1, 3 * mm))
+
+        story.append(Paragraph("8 – DA DOTAÇÃO ORÇAMENTÁRIA", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA OITAVA</b> – As despesas decorrentes do presente contrato correrão por conta de recursos "
+                f"orçamentários consignados no Orçamento Anual do Município do exercício de {_esc(contrato.get('ano_exercicio') or '')}, "
+                f"mais especificamente dos recursos do Fundo Nacional de Desenvolvimento da Educação (FUNDEB); Fundo de Participação "
+                f"dos Municípios (FPM); do Imposto sobre a Propriedade de Veículos Automotores (IPVA); do Imposto sobre a Circulação "
+                f"de Mercadorias e Serviços (ICMS) e da Arrecadação Própria do Município.",
+                styles["clause"],
+            )
+        )
+
+        story.append(Paragraph("9 – DAS PENALIDADES", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA NONA</b> – Se o CONTRATADO não satisfazer os compromissos assumidos serão aplicadas as penalidades "
+                f"previstas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)} e demais normas administrativas aplicáveis.",
+                styles["clause"],
+            )
+        )
+
+        story.append(Paragraph("10 – DA RESCISÃO", styles["heading"]))
+        story.append(Paragraph("<b>CLÁUSULA DÉCIMA</b> – Este contrato estará rescindido, automaticamente:", styles["clause"]))
+        story.append(Paragraph("a) No final do prazo estipulado na Cláusula Quarta, desde que não tenha ocorrido prorrogação;", styles["item"]))
+        story.append(Paragraph(f"b) Se a parte CONTRATADA incidir em qualquer das faltas arroladas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)}.", styles["item"]))
+
+        story.append(Paragraph("11 – DAS DISPOSIÇÕES GERAIS", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA DÉCIMA PRIMEIRA</b> – Além das cláusulas que compõem o presente contrato, ficam sujeitas as partes "
+                f"às normas previstas no Estatuto dos Servidores Públicos do {_esc(municipio_nome)}.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO PRIMEIRO</b> – O CONTRATADO assume exclusiva responsabilidade pelo cumprimento de todas as obrigações "
+                "decorrentes da execução deste contrato, sejam estas de natureza trabalhistas, previdenciária, civil ou fiscal, "
+                "inexistindo solidariedade do CONTRATANTE relativamente a esses encargos, inclusive os que eventualmente advirem de "
+                "prejuízos causados a terceiros.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO SEGUNDO</b> – O CONTRATADO assumirá inteira responsabilidade por todos os prejuízos que venha, "
+                "dolosa ou culposamente, causar ao Município quando da prestação dos serviços.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO TERCEIRO</b> – O CONTRATADO prestará todos os esclarecimentos que forem solicitados pelo Município, "
+                "cujas reclamações se obriga a atender, prontamente.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "<b>PARÁGRAFO QUARTO</b> – No caso de recusa no atendimento de qualquer reclamação, independentemente das sanções "
+                "cabíveis, o Município poderá confiar a outrem a prestação dos serviços não executados, notificando brevemente ao "
+                "CONTRATADO, descontando o seu custo de uma só vez, no primeiro pagamento subsequente ou no valor da garantia, "
+                "sem que a mesma possa impugnar seu valor.",
+                styles["clause"],
+            )
+        )
+
+        # PÁGINA 4 (Foro, Data, Assinaturas e Testemunhas)
+        story.append(PageBreak())
+        t4 = _timbre_flowable(timbre_path, timbre_b64=timbre_b64)
+        if t4:
+            story.append(t4)
+            story.append(Spacer(1, 3 * mm))
+
+        story.append(Paragraph("12 – DO FORO", styles["heading"]))
+        story.append(
+            Paragraph(
+                f"<b>CLÁUSULA DÉCIMA SEGUNDA</b> – Fica eleito o FORO da Comarca de {_esc(municipio_cidade)} – {_esc(municipio_uf)}, "
+                f"com expressa renúncia de qualquer outro, para serem dirimidas quaisquer dúvidas pertinentes ao presente contrato.",
+                styles["clause"],
+            )
+        )
+        story.append(
+            Paragraph(
+                "As partes firmam o presente instrumento em igual teor e forma, obrigando-se por si e seus sucessores ao fiel "
+                "cumprimento do que ora ficou ajustado.",
+                styles["clause"],
+            )
+        )
+
+        story.append(Spacer(1, 5 * mm))
+        story.append(
+            Paragraph(
+                f"{_esc(municipio_cidade)}/{_esc(municipio_uf)}, {_esc(contrato.get('dt_assinatura_extenso') or '')}.",
+                styles["center_bold"],
+            )
+        )
+        story.append(Spacer(1, 8 * mm))
+
+    # Bloco de assinaturas (Contratante com assinatura oficial da Secretaria/Gestor)
     sig_blocks: List[Any] = []
     img_sec = _assinatura_img_flowable(contrato.get("assinatura_secretaria_b64"), max_w_mm=58.0, max_h_mm=18.0)
     if img_sec:
         sig_blocks.append(img_sec)
         sig_blocks.append(Spacer(1, -2 * mm))
+    ato_nomeacao_txt = (contrato.get("representante_ato_nomeacao") or gestor_ass.get("ato_nomeacao_resumo") or "").strip()
     sig_blocks.extend(
         [
             Paragraph("____________________________________________________________", styles["center"]),
             Paragraph(f"<b>{_esc(municipio_nome)} – {_esc(secretaria_nome)}</b>", styles["center"]),
             Paragraph(f"{_esc(contrato.get('representante_nome') or '')} — {_esc(rep_cargo)}", styles["center"]),
-            Spacer(1, 7 * mm),
         ]
     )
+    if ato_nomeacao_txt:
+        sig_blocks.append(Paragraph(f"<font size='8' color='#4B5563'>{_esc(ato_nomeacao_txt)}</font>", styles["center"]))
+    sig_blocks.append(Spacer(1, 7 * mm))
 
     local_cfg = (selo_eletronico or {}).get("local_assinatura") or {}
     modo_local = str(local_cfg.get("modo") or "BLOCO_CONTRATADO").upper()
@@ -749,11 +828,10 @@ def _montar_corpo_contrato_story(
 
     # PÁGINA 5: EXTRATO DO CONTRATO
     story.append(PageBreak())
-    if timbre:
-        timbre2 = _timbre_flowable(timbre_path)
-        if timbre2:
-            story.append(timbre2)
-            story.append(Spacer(1, 6 * mm))
+    timbre2 = _timbre_flowable(timbre_path, timbre_b64=timbre_b64)
+    if timbre2:
+        story.append(timbre2)
+        story.append(Spacer(1, 6 * mm))
 
     story.append(
         Paragraph(
@@ -762,18 +840,21 @@ def _montar_corpo_contrato_story(
         )
     )
     story.append(Spacer(1, 4 * mm))
-    story.append(
-        Paragraph(
-            f"<b>CONTRATANTE:</b> {_esc(municipio_nome)} – {_esc(secretaria_nome)}. "
-            f"<b>CONTRATADO:</b> {_esc(contrato.get('contratado_nome') or '')}. "
-            f"<b>OBJETO:</b> Prestação de serviços na função de {_esc(contrato.get('funcao_nome') or '')}, atendidas as determinações da {_esc(secretaria_nome)}. "
-            f"<b>RECURSOS:</b> Orçamento Anual do Município do exercício de {_esc(contrato.get('ano_exercicio') or '')}. "
-            f"<b>VALOR:</b> {_esc(contrato.get('remuneracao_formatada') or 'R$0,00')} ({_esc(contrato.get('remuneracao_extenso') or '')}) mensais. "
-            f"<b>VIGÊNCIA:</b> {_esc(contrato.get('dt_inicio_formatada') or '')} a {_esc(contrato.get('dt_termino_formatada') or '')}. "
-            f"<b>DATA DA ASSINATURA:</b> {_esc(contrato.get('dt_assinatura_formatada') or '')}.",
-            styles["clause"],
+    if modelo_render and (modelo_render.get("extrato_texto") or "").strip():
+        story.append(Paragraph(_esc(modelo_render["extrato_texto"].strip()), styles["clause"]))
+    else:
+        story.append(
+            Paragraph(
+                f"<b>CONTRATANTE:</b> {_esc(municipio_nome)} – {_esc(secretaria_nome)}. "
+                f"<b>CONTRATADO:</b> {_esc(contrato.get('contratado_nome') or '')}. "
+                f"<b>OBJETO:</b> Prestação de serviços na função de {_esc(contrato.get('funcao_nome') or '')}, atendidas as determinações da {_esc(secretaria_nome)}. "
+                f"<b>RECURSOS:</b> Orçamento Anual do Município do exercício de {_esc(contrato.get('ano_exercicio') or '')}. "
+                f"<b>VALOR:</b> {_esc(contrato.get('remuneracao_formatada') or 'R$0,00')} ({_esc(contrato.get('remuneracao_extenso') or '')}) mensais. "
+                f"<b>VIGÊNCIA:</b> {_esc(contrato.get('dt_inicio_formatada') or '')} a {_esc(contrato.get('dt_termino_formatada') or '')}. "
+                f"<b>DATA DA ASSINATURA:</b> {_esc(contrato.get('dt_assinatura_formatada') or '')}.",
+                styles["clause"],
+            )
         )
-    )
 
     if selo_eletronico and modo_local == "BLOCO_CONTRATADO_E_EXTRATO":
         story.append(Spacer(1, 10 * mm))

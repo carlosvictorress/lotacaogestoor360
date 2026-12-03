@@ -46,6 +46,8 @@ EXCLUDED_TABLES = {"backup_historico"}
 # Rótulos amigáveis para exibição no painel de inventário e prévia de restauração
 TABLE_LABELS = {
     "secretaria": "Secretarias",
+    "gestor_secretaria": "Gestores / Secretários (Nomeações e Assinaturas)",
+    "modelo_contrato_secretaria": "Modelos de Contrato por Secretaria",
     "funcao": "Funções / Cargos",
     "local_trabalho": "Locais de Trabalho (Unidades)",
     "padrinho": "Padrinhos / Indicadores",

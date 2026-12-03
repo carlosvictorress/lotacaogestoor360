@@ -33,6 +33,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from PIL import Image as PILImage
 
 import gestoor_sign_pdf
+import contrato_template_service
 import sms_service
 
 # Texto legal obrigatório da Etapa 5 (exato conforme especificação)
@@ -418,6 +419,8 @@ def montar_contexto_contrato_pdf(contrato, db, models: Dict[str, Any], format_da
     Secretaria = models["Secretaria"]
     Municipio = models["Municipio"]
     ConfiguracaoGestoorSign = models.get("ConfiguracaoGestoorSign")
+    GestorSecretaria = models.get("GestorSecretaria")
+    ModeloContratoSecretaria = models.get("ModeloContratoSecretaria")
 
     sec = db.session.get(Secretaria, contrato.secretaria_id) if contrato.secretaria_id else None
     mun_id = contrato.municipio_id or (sec.municipio_id if sec else None)
@@ -426,11 +429,32 @@ def montar_contexto_contrato_pdf(contrato, db, models: Dict[str, Any], format_da
     if ConfiguracaoGestoorSign and mun:
         cfg_sign = ConfiguracaoGestoorSign.query.filter_by(municipio_id=mun.id).first()
 
+    gestor = None
+    if GestorSecretaria and contrato.secretaria_id:
+        gestor = (
+            GestorSecretaria.query.filter_by(secretaria_id=contrato.secretaria_id, ativo=True)
+            .order_by(GestorSecretaria.id.desc())
+            .first()
+        )
+    gestor_assinatura = contrato_template_service.montar_dict_assinatura_gestor(
+        gestor=gestor,
+        secretaria=sec,
+        municipio=mun,
+        cfg_sign=cfg_sign,
+    )
+    if gestor is not None:
+        assinatura_sec_efetiva = gestor_assinatura.get("assinatura_b64") if gestor_assinatura.get("usar_em_contratos") else None
+    else:
+        assinatura_sec_efetiva = getattr(cfg_sign, "assinatura_secretaria_b64", None) if cfg_sign else None
+
     dt_ass = contrato.dt_assinatura or contrato.dt_inicio or (contrato.funcionario.dt_inicio if contrato.funcionario else None)
     mun_nome_raw = mun.nome if mun else "Município de Valença do Piauí"
     mun_cidade = re.sub(r"^Munic[ií]pio\s+de\s+", "", mun_nome_raw, flags=re.IGNORECASE).strip() or "Valença do Piauí"
+    local_trab_nome = ""
+    if getattr(contrato, "funcionario", None) and getattr(contrato.funcionario, "local_trabalho", None):
+        local_trab_nome = contrato.funcionario.local_trabalho.nome or ""
 
-    return {
+    ctx = {
         "id": contrato.id,
         "num_contrato": contrato.num_contrato,
         "versao": int(getattr(contrato, "versao", 1) or 1),
@@ -454,6 +478,7 @@ def montar_contexto_contrato_pdf(contrato, db, models: Dict[str, Any], format_da
         "contratado_estado_civil": contrato.contratado_estado_civil or "solteiro(a)",
         "contratado_endereco": contrato.contratado_endereco or "",
         "funcao_nome": contrato.funcao_nome or "",
+        "local_trabalho_nome": local_trab_nome,
         "remuneracao": contrato.remuneracao or "",
         "remuneracao_formatada": format_rem_rs(contrato.remuneracao),
         "remuneracao_extenso": contrato.remuneracao_extenso or "",
@@ -464,12 +489,15 @@ def montar_contexto_contrato_pdf(contrato, db, models: Dict[str, Any], format_da
         "dt_inicio_formatada": contrato.dt_inicio.strftime("%d/%m/%Y") if contrato.dt_inicio else "",
         "dt_termino_formatada": contrato.dt_termino.strftime("%d/%m/%Y") if contrato.dt_termino else "",
         "dt_assinatura_formatada": dt_ass.strftime("%d/%m/%Y") if dt_ass else "",
-        "representante_nome": contrato.representante_nome or "",
-        "representante_cargo": contrato.representante_cargo or "",
-        "representante_rg_cpf": contrato.representante_rg_cpf or "",
-        "representante_endereco": contrato.representante_endereco or "",
-        # Assinaturas fixas configuradas no município (Secretaria + 2 Testemunhas)
-        "assinatura_secretaria_b64": getattr(cfg_sign, "assinatura_secretaria_b64", None) if cfg_sign else None,
+        "representante_tratamento": gestor_assinatura.get("tratamento") or "Sr.(a)",
+        "representante_nome": contrato.representante_nome or gestor_assinatura.get("nome_completo") or "",
+        "representante_cargo": contrato.representante_cargo or gestor_assinatura.get("cargo_oficial") or "",
+        "representante_rg_cpf": contrato.representante_rg_cpf or gestor_assinatura.get("rg_cpf") or "",
+        "representante_endereco": contrato.representante_endereco or gestor_assinatura.get("endereco") or "",
+        "representante_ato_nomeacao": gestor_assinatura.get("ato_nomeacao_resumo") or "",
+        "gestor_assinatura": gestor_assinatura,
+        # Assinaturas fixas configuradas (prioriza Gestor da Secretaria; fallback Gestoor Sign)
+        "assinatura_secretaria_b64": assinatura_sec_efetiva,
         "testemunha1_nome": (getattr(cfg_sign, "testemunha1_nome", None) or "").strip() if cfg_sign else "",
         "testemunha1_cpf": (getattr(cfg_sign, "testemunha1_cpf", None) or "").strip() if cfg_sign else "",
         "testemunha1_assinatura_b64": getattr(cfg_sign, "testemunha1_assinatura_b64", None) if cfg_sign else None,
@@ -477,6 +505,25 @@ def montar_contexto_contrato_pdf(contrato, db, models: Dict[str, Any], format_da
         "testemunha2_cpf": (getattr(cfg_sign, "testemunha2_cpf", None) or "").strip() if cfg_sign else "",
         "testemunha2_assinatura_b64": getattr(cfg_sign, "testemunha2_assinatura_b64", None) if cfg_sign else None,
     }
+
+    # Resolve modelo de contrato (prioriza snapshot imutável salvo no contrato)
+    modelo_dict = None
+    snap_raw = getattr(contrato, "modelo_snapshot_json", None)
+    if snap_raw:
+        try:
+            parsed = json.loads(snap_raw)
+            if isinstance(parsed, dict) and parsed.get("clausulas"):
+                modelo_dict = parsed
+        except Exception:
+            modelo_dict = None
+    if not modelo_dict:
+        modelo_obj = None
+        if ModeloContratoSecretaria and contrato.secretaria_id:
+            modelo_obj = ModeloContratoSecretaria.query.filter_by(secretaria_id=contrato.secretaria_id).first()
+        modelo_dict = contrato_template_service.serializar_modelo_para_dict(modelo_obj, secretaria=sec, municipio=mun)
+
+    ctx["modelo_render"] = contrato_template_service.renderizar_modelo_contrato(modelo_dict, ctx)
+    return ctx
 
 
 def localizar_servidor_do_contrato(db, models: Dict[str, Any], contrato):
@@ -1475,6 +1522,7 @@ def gerar_nova_versao_contrato(
         representante_cargo=overrides.get("representante_cargo", contrato_anterior.representante_cargo),
         representante_rg_cpf=overrides.get("representante_rg_cpf", contrato_anterior.representante_rg_cpf),
         representante_endereco=overrides.get("representante_endereco", contrato_anterior.representante_endereco),
+        modelo_snapshot_json=overrides.get("modelo_snapshot_json", getattr(contrato_anterior, "modelo_snapshot_json", None)),
         data_geracao=now_utc(),
         quem_gerou_id=user.id,
         editado=True,

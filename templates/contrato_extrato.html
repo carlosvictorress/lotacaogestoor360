@@ -73,25 +73,30 @@
         </button>
     </div>
 
+    {% set timbre_src = (contrato.modelo_render.timbre_b64 if (contrato.modelo_render and contrato.modelo_render.timbre_b64) else url_for('static', filename='timbre.jpg')) %}
     <div class="timbre-header">
-        <img src="{{ url_for('static', filename='timbre.jpg') }}" alt="Timbre da Prefeitura">
+        <img src="{{ timbre_src }}" alt="Timbre da Prefeitura">
     </div>
 
     <div class="extrato-header">
-        MUNICÍPIO DE VALENÇA DO PIAUÍ – SECRETARIA DE EDUCAÇÃO<br>
-        EXTRATO CONTRATO
+        {{ (contrato.municipio_nome or 'MUNICÍPIO DE VALENÇA DO PIAUÍ')|upper }} – {{ (contrato.secretaria_nome or 'SECRETARIA DE EDUCAÇÃO')|upper }}<br>
+        EXTRATO CONTRATO Nº {{ contrato.num_contrato }}
     </div>
 
     <div class="extrato-content">
+        {% if contrato.modelo_render and contrato.modelo_render.extrato_texto %}
+        <p class="extrato-text">{{ contrato.modelo_render.extrato_texto }}</p>
+        {% else %}
         <p class="extrato-text">
-            <strong>CONTRATANTE:</strong> Município de Valença do Piauí – Secretaria de Educação. 
-            <strong>CONTRATADO:</strong> {{ contrato.contratado_nome }}. 
-            <strong>OBJETO:</strong> Prestação de serviços na função de {{ contrato.funcao_nome }}, atendido as determinações da Secretaria Municipal de Educação. 
-            <strong>RECURSOS:</strong> Orçamento Anual do Município do exercício de {{ contrato.ano_exercicio }}, mais especificamente dos recursos do Fundo Nacional de Desenvolvimento da Educação (FUNDEB); Fundo de Participação dos Municípios (FPM); do Imposto sobre a Propriedade de Veículos Automotores (IPVA); do Imposto sobre a Circulação de Mercadorias e Serviços (ICMS) e da Arrecadação Própria do Município. 
-            <strong>VALOR:</strong> {{ contrato.remuneracao_formatada }} ({{ contrato.remuneracao_extenso }}) mensais. 
-            <strong>VIGÊNCIA:</strong> {{ contrato.dt_termino_formatada }}. 
+            <strong>CONTRATANTE:</strong> {{ contrato.municipio_nome or 'Município de Valença do Piauí' }} – {{ contrato.secretaria_nome or 'Secretaria de Educação' }}.
+            <strong>CONTRATADO:</strong> {{ contrato.contratado_nome }}.
+            <strong>OBJETO:</strong> Prestação de serviços na função de {{ contrato.funcao_nome }}, atendidas as determinações da {{ contrato.secretaria_nome or 'Secretaria Municipal' }}.
+            <strong>RECURSOS:</strong> Orçamento Anual do Município do exercício de {{ contrato.ano_exercicio }}.
+            <strong>VALOR:</strong> {{ contrato.remuneracao_formatada }} ({{ contrato.remuneracao_extenso }}) mensais.
+            <strong>VIGÊNCIA:</strong> {{ contrato.dt_termino_formatada }}.
             <strong>DATA DA ASSINATURA:</strong> <span id="span_dt_assinatura_ext">{{ contrato.dt_assinatura_formatada }}</span>.
         </p>
+        {% endif %}
     </div>
 
     <script>
