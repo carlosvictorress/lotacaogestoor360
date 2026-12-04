@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Indicadores Educacionais — {{ secretaria.nome }} | Gestoor 360</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+        .heat-cell { transition: transform .12s ease, box-shadow .12s ease; }
+        .heat-cell:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12); }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- BARRA SUPERIOR INSTITUCIONAL -->
+    <header class="bg-[#0B3D2E] text-white border-b-4 border-[#FACC15] sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="{{ url_for('admin_dashboard') }}" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition" title="Voltar ao Painel">
+                    <i class="ph-bold ph-arrow-left text-lg"></i>
+                </a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-[#FACC15] text-[#0B3D2E] text-[10px] font-black uppercase tracking-wider">Gestoor Educa</span>
+                        <span class="text-[11px] font-semibold text-emerald-200 uppercase">{{ secretaria.nome }}</span>
+                    </div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-tight mt-0.5">Indicadores Educacionais & Desempenho Escolar</h1>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                {% if has_perm('manage_indicadores_educacao') %}
+                <button type="button" onclick="abrirModalNovoCiclo()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-extrabold flex items-center gap-1.5 transition">
+                    <i class="ph-bold ph-calendar-plus"></i> Novo Ciclo
+                </button>
+                {% if ciclo_atual %}
+                <button type="button" onclick="abrirModalLancar()" class="px-4 py-2 rounded-xl bg-[#FACC15] hover:bg-yellow-300 text-[#0B3D2E] text-xs font-black shadow-sm flex items-center gap-1.5 transition">
+                    <i class="ph-bold ph-pencil-line"></i> Lançar Avaliações
+                </button>
+                {% endif %}
+                {% endif %}
+                {% if ciclo_atual %}
+                <a href="{{ url_for('relatorio_indicadores_educacao_pdf', secretaria_id=secretaria.id, ciclo_id=ciclo_atual.id, componente=dados.componente_filtro) }}" target="_blank"
+                   class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold flex items-center gap-1.5 transition">
+                    <i class="ph-bold ph-printer"></i> PDF A4
+                </a>
+                <a href="{{ url_for('exportar_indicadores_educacao_excel', secretaria_id=secretaria.id, ciclo_id=ciclo_atual.id, componente=dados.componente_filtro) }}"
+                   class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold flex items-center gap-1.5 transition">
+                    <i class="ph-bold ph-microsoft-excel-logo"></i> Excel
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2">
+            {% for cat, msg in messages %}
+            <div class="px-4 py-3 rounded-xl text-xs font-bold border {{ 'bg-emerald-50 text-emerald-800 border-emerald-200' if cat == 'success' else 'bg-rose-50 text-rose-800 border-rose-200' }}">
+                {{ msg }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- BARRA DE FILTROS (CICLO + COMPONENTE) -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-wrap items-end justify-between gap-4">
+            <form method="GET" action="{{ url_for('painel_indicadores_educacao') }}" class="flex flex-wrap items-end gap-3 flex-1">
+                <input type="hidden" name="secretaria_id" value="{{ secretaria.id }}">
+                <div class="min-w-[230px] flex-1">
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Ciclo / Avaliação</label>
+                    <select name="ciclo_id" onchange="this.form.submit()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 bg-slate-50 focus:bg-white focus:border-[#0B3D2E] outline-none">
+                        {% if not ciclos %}
+                        <option value="">Nenhum ciclo criado ainda</option>
+                        {% else %}
+                        {% for c in ciclos %}
+                        <option value="{{ c.id }}" {{ 'selected' if ciclo_atual and c.id == ciclo_atual.id else '' }}>
+                            {{ c.nome }} ({{ c.ano_letivo }} • {{ '0–100%' if c.escala_tipo == 'PERCENTUAL_0_100' else 'Nota 0–10' }})
+                        </option>
+                        {% endfor %}
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="min-w-[200px]">
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Componente Curricular</label>
+                    <select name="componente" onchange="this.form.submit()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 bg-slate-50 focus:bg-white focus:border-[#0B3D2E] outline-none">
+                        {% for code, lbl in componentes_avaliacao %}
+                        <option value="{{ code }}" {{ 'selected' if dados.componente_filtro == code else '' }}>{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+
+            {% if ciclo_atual %}
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                    Meta da Rede: ≥ {{ dados.meta_rede_fmt }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                    Atenção: {{ dados.faixa_atencao }} – {{ dados.meta_rede }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-bold">
+                    Crítico: &lt; {{ dados.faixa_atencao }}
+                </span>
+                {% if has_perm('delete_permanently') %}
+                <form method="POST" action="{{ url_for('excluir_ciclo_avaliacao_educacao', ciclo_id=ciclo_atual.id) }}" onsubmit="return confirm('Excluir permanentemente este ciclo e todas as notas lançadas nele?');" class="inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[10px]" title="Excluir Ciclo">
+                        <i class="ph ph-trash"></i> Excluir Ciclo
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </section>
+
+        {% if not ciclo_atual %}
+        <!-- ESTADO INICIAL GUIADO -->
+        <section class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-4 shadow-sm">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-[#0B3D2E] mx-auto flex items-center justify-center text-3xl">
+                <i class="ph-fill ph-chart-line-up"></i>
+            </div>
+            <h2 class="text-xl font-black text-slate-900">Comece criando o primeiro Ciclo de Avaliação</h2>
+            <p class="text-sm text-slate-500 max-w-xl mx-auto">
+                Crie um ciclo (ex.: <strong>1ª Avaliação Diagnóstica {{ ano_atual }}</strong> ou <strong>Simulado SAEB/SAEPI</strong>), lance as notas/índices por escola e ano (1º ao 9º) e acompanhe em tempo real onde o alunado precisa de reforço e quais professores atuam em cada turma.
+            </p>
+            {% if has_perm('manage_indicadores_educacao') %}
+            <button type="button" onclick="abrirModalNovoCiclo()" class="px-6 py-3 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-[#FACC15] text-sm font-black shadow-md transition inline-flex items-center gap-2">
+                <i class="ph-bold ph-plus-circle text-lg"></i> Criar Primeiro Ciclo de Avaliação
+            </button>
+            {% endif %}
+        </section>
+        {% else %}
+
+        <!-- 5 CARDS KPI EXECUTIVOS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-400">
+                    <span>Média da Rede</span>
+                    <i class="ph-fill ph-chart-bar text-base text-[#0B3D2E]"></i>
+                </div>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span class="text-2xl font-black text-slate-900">{{ dados.kpis.media_rede_fmt }}</span>
+                    {% if dados.kpis.delta_rede is not none %}
+                    <span class="text-xs font-extrabold {{ 'text-emerald-600' if dados.kpis.delta_rede >= 0 else 'text-rose-600' }}">
+                        {{ '+' if dados.kpis.delta_rede > 0 else '' }}{{ '%.2f'|format(dados.kpis.delta_rede)|replace('.', ',') }}
+                    </span>
+                    {% endif %}
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">{{ dados.kpis.turmas_avaliadas }} turma(s) avaliada(s) • Meta {{ dados.meta_rede_fmt }}</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-emerald-700">
+                    <span>Maior Índice</span>
+                    <i class="ph-fill ph-trophy text-base text-emerald-600"></i>
+                </div>
+                {% if dados.kpis.maior_celula %}
+                <div class="mt-2 text-2xl font-black text-emerald-700">{{ dados.kpis.maior_celula.valor_fmt }}</div>
+                <p class="text-[11px] font-bold text-slate-700 truncate mt-1" title="{{ dados.kpis.maior_celula.escola_nome }}">
+                    {{ dados.kpis.maior_celula.ano_label }} • {{ dados.kpis.maior_celula.escola_nome }}
+                </p>
+                {% else %}
+                <div class="mt-2 text-xl font-black text-slate-300">—</div>
+                <p class="text-[11px] text-slate-400 mt-1">Sem lançamentos</p>
+                {% endif %}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-rose-700">
+                    <span>Menor Índice (Alerta)</span>
+                    <i class="ph-fill ph-warning-circle text-base text-rose-600"></i>
+                </div>
+                {% if dados.kpis.menor_celula %}
+                <div class="mt-2 text-2xl font-black text-rose-700">{{ dados.kpis.menor_celula.valor_fmt }}</div>
+                <p class="text-[11px] font-bold text-slate-700 truncate mt-1" title="{{ dados.kpis.menor_celula.escola_nome }}">
+                    {{ dados.kpis.menor_celula.ano_label }} • {{ dados.kpis.menor_celula.escola_nome }}
+                </p>
+                {% else %}
+                <div class="mt-2 text-xl font-black text-slate-300">—</div>
+                <p class="text-[11px] text-slate-400 mt-1">Sem lançamentos</p>
+                {% endif %}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-amber-700">
+                    <span>Ano c/ Mais Dificuldade</span>
+                    <i class="ph-fill ph-trend-down text-base text-amber-600"></i>
+                </div>
+                {% if dados.kpis.ano_mais_dificuldade %}
+                <div class="mt-2 text-2xl font-black text-amber-700">{{ dados.kpis.ano_mais_dificuldade.label }}</div>
+                <p class="text-[11px] text-slate-600 mt-1">Média {{ dados.kpis.ano_mais_dificuldade.media_fmt }} em {{ dados.kpis.ano_mais_dificuldade.qtd_escolas }} escola(s)</p>
+                {% else %}
+                <div class="mt-2 text-xl font-black text-slate-300">—</div>
+                <p class="text-[11px] text-slate-400 mt-1">Aguardando notas</p>
+                {% endif %}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase text-slate-500">
+                    <span>Cobertura Docente</span>
+                    <i class="ph-fill ph-chalkboard-teacher text-base text-indigo-600"></i>
+                </div>
+                <div class="mt-2 text-2xl font-black text-slate-900">{{ dados.kpis.cobertura_docente_pct }}%</div>
+                <p class="text-[11px] text-slate-500 mt-1">
+                    {{ dados.kpis.total_professores_mapeados }} prof. ({{ dados.kpis.professores_multi_escola }} multi-escola)
+                </p>
+            </div>
+        </section>
+
+        <!-- MAPA DE CALOR: ESCOLAS × 1º AO 9º ANO -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+                        <i class="ph-fill ph-squares-four text-[#0B3D2E]"></i> Mapa de Calor — Escolas × 1º ao 9º Ano
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Clique em qualquer nota para abrir o <strong>Raio-X da Turma</strong> com os professores lotados, evolução histórica e diagnóstico.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold">
+                    <span class="px-2 py-1 rounded-md bg-emerald-100 text-emerald-900">🟢 Meta Atingida</span>
+                    <span class="px-2 py-1 rounded-md bg-amber-100 text-amber-900">🟡 Atenção</span>
+                    <span class="px-2 py-1 rounded-md bg-rose-100 text-rose-900">🔴 Crítico</span>
+                    <span class="px-2 py-1 rounded-md bg-slate-100 text-slate-500">Sem nota</span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
+                            <th class="text-left px-4 py-3 min-w-[230px] sticky left-0 bg-slate-50 z-10">Escola / Unidade</th>
+                            {% for ano in anos_escolares %}
+                            <th class="text-center px-2 py-3 min-w-[68px]">{{ ano }}º Ano</th>
+                            {% endfor %}
+                            <th class="text-center px-3 py-3 min-w-[82px]">Média</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for linha in dados.heatmap_linhas %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-2.5 sticky left-0 bg-white z-10 border-r border-slate-100">
+                                <div class="font-bold text-slate-800 truncate max-w-[260px]" title="{{ linha.escola_nome }}">{{ linha.escola_nome }}</div>
+                                <div class="text-[10px] text-slate-400">
+                                    {{ linha.anos_ofertados_resumo }} • {{ linha.qtd_professores }} prof.
+                                </div>
+                            </td>
+                            {% for ano in anos_escolares %}
+                            {% set cel = linha.celulas[ano] %}
+                            <td class="px-1.5 py-2 text-center">
+                                {% if cel.status == 'NAO_OFERTADO' %}
+                                <span class="text-slate-300 font-bold">—</span>
+                                {% else %}
+                                {% set cls_cor = 'bg-emerald-100 text-emerald-900 border-emerald-300' if cel.status == 'META' else ('bg-amber-100 text-amber-900 border-amber-300' if cel.status == 'ATENCAO' else ('bg-rose-100 text-rose-900 border-rose-300' if cel.status == 'CRITICO' else 'bg-slate-100 text-slate-500 border-slate-200')) %}
+                                <button type="button"
+                                        onclick='abrirRaioXCelula({{ cel|tojson }})'
+                                        class="heat-cell w-full py-1.5 px-1 rounded-lg border font-extrabold text-[11px] {{ cls_cor }}">
+                                    <div>{{ cel.valor_fmt }}</div>
+                                    <div class="text-[9px] font-semibold opacity-75">
+                                        {{ cel.professores|length }} prof.
+                                    </div>
+                                </button>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                            <td class="px-3 py-2 text-center font-black">
+                                {% if linha.media is not none %}
+                                <span class="inline-block px-2.5 py-1 rounded-lg text-[11px] {{ 'bg-emerald-600 text-white' if linha.status == 'META' else ('bg-amber-500 text-white' if linha.status == 'ATENCAO' else 'bg-rose-600 text-white') }}">
+                                    {{ linha.media_fmt }}
+                                </span>
+                                {% else %}
+                                <span class="text-slate-300">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="11" class="text-center py-10 text-slate-400">
+                                Nenhuma escola cadastrada na Secretaria de Educação. Cadastre os locais de trabalho em Configurações.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- GRÁFICOS ANALÍTICOS (RANKING ESCOLAS + DESEMPENHO 1º–9º + EVOLUÇÃO CICLOS) -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
+                <h3 class="text-xs font-black uppercase text-slate-700 mb-3 flex items-center gap-1.5">
+                    <i class="ph-bold ph-ranking text-[#0B3D2E]"></i> Ranking de Escolas
+                </h3>
+                <div class="h-64"><canvas id="chartRankingEscolas"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
+                <h3 class="text-xs font-black uppercase text-slate-700 mb-3 flex items-center gap-1.5">
+                    <i class="ph-bold ph-chart-bar text-amber-600"></i> Média da Rede por Ano (1º ao 9º)
+                </h3>
+                <div class="h-64"><canvas id="chartPorAno"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
+                <h3 class="text-xs font-black uppercase text-slate-700 mb-3 flex items-center gap-1.5">
+                    <i class="ph-bold ph-trend-up text-emerald-600"></i> Evolução entre Ciclos
+                </h3>
+                <div class="h-64"><canvas id="chartEvolucaoCiclos"></canvas></div>
+            </div>
+        </section>
+
+        <!-- ABAS DETALHADAS: TURMAS CRÍTICAS • VISÃO POR PROFESSOR • COBERTURA DOCENTE -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-4 pt-3 border-b border-slate-200 flex flex-wrap gap-2 bg-slate-50/70">
+                <button type="button" id="tabBtn_criticas" onclick="trocarAbaDetalhe('criticas')" class="px-4 py-2.5 rounded-t-xl text-xs font-extrabold bg-[#0B3D2E] text-white">
+                    🚨 Turmas Prioritárias ({{ dados.turmas_criticas|length }})
+                </button>
+                <button type="button" id="tabBtn_professores" onclick="trocarAbaDetalhe('professores')" class="px-4 py-2.5 rounded-t-xl text-xs font-bold text-slate-600 hover:bg-slate-200/60">
+                    👩‍🏫 Visão por Professor ({{ dados.visao_professores|length }})
+                </button>
+                <button type="button" id="tabBtn_cobertura" onclick="trocarAbaDetalhe('cobertura')" class="px-4 py-2.5 rounded-t-xl text-xs font-bold text-slate-600 hover:bg-slate-200/60">
+                    ⚠️ Anos sem Professor ({{ dados.turmas_sem_professor|length }})
+                </button>
+            </div>
+
+            <!-- PANE 1: TURMAS PRIORITÁRIAS -->
+            <div id="tabPane_criticas" class="p-4 overflow-x-auto">
+                {% if dados.turmas_criticas %}
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="text-[10px] uppercase text-slate-400 border-b">
+                            <th class="text-left py-2 px-3">Escola</th>
+                            <th class="text-center py-2 px-3">Ano</th>
+                            <th class="text-center py-2 px-3">Índice</th>
+                            <th class="text-left py-2 px-3">Professores Vinculados</th>
+                            <th class="text-left py-2 px-3">Diagnóstico / Observação</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for tc in dados.turmas_criticas %}
+                        <tr class="hover:bg-rose-50/40 cursor-pointer" onclick='abrirRaioXCelula({{ tc|tojson }})'>
+                            <td class="py-2.5 px-3 font-bold text-slate-800">{{ tc.escola_nome }}</td>
+                            <td class="py-2.5 px-3 text-center font-extrabold">{{ tc.ano_label }}</td>
+                            <td class="py-2.5 px-3 text-center">
+                                <span class="px-2 py-0.5 rounded-full font-black {{ 'bg-rose-100 text-rose-800' if tc.status == 'CRITICO' else 'bg-amber-100 text-amber-800' }}">
+                                    {{ tc.valor_fmt }}
+                                </span>
+                            </td>
+                            <td class="py-2.5 px-3">
+                                {% if tc.professores %}
+                                {% for p in tc.professores %}
+                                <span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[10.5px]">
+                                    {{ p.nome }}{% if p.multi_escola %} <strong class="text-indigo-700">(Multi-Escola)</strong>{% endif %}
+                                </span>
+                                {% endfor %}
+                                {% else %}
+                                <span class="text-rose-600 font-bold">Sem professor vinculado</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-2.5 px-3 text-slate-500">{{ tc.observacao or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-xs text-slate-400 text-center py-8">Nenhuma turma em zona crítica ou de atenção neste ciclo.</p>
+                {% endif %}
+            </div>
+
+            <!-- PANE 2: VISÃO POR PROFESSOR -->
+            <div id="tabPane_professores" class="p-4 hidden space-y-3">
+                <input type="search" oninput="filtrarProfessoresTabela(this.value)" placeholder="Buscar professor, escola ou disciplina..." class="w-full max-w-md border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="text-[10px] uppercase text-slate-400 border-b">
+                                <th class="text-left py-2 px-3">Professor</th>
+                                <th class="text-left py-2 px-3">Escolas Vinculadas</th>
+                                <th class="text-center py-2 px-3">Anos</th>
+                                <th class="text-left py-2 px-3">Disciplinas</th>
+                                <th class="text-center py-2 px-3">Média Turmas</th>
+                                <th class="text-center py-2 px-3">Evolução</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100" id="tbodyProfessoresInd">
+                            {% for p in dados.visao_professores %}
+                            <tr class="prof-row hover:bg-slate-50" data-busca="{{ (p.nome ~ ' ' ~ (p.escolas_lista|join(' ')) ~ ' ' ~ (p.disciplinas|join(' ')))|lower }}">
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-800">{{ p.nome }}</div>
+                                    <div class="text-[10px] text-slate-400">{{ p.funcao }}</div>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    {% for en in p.escolas_lista %}
+                                    <span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 text-[10.5px] font-semibold">{{ en }}</span>
+                                    {% endfor %}
+                                    {% if p.multi_escola %}
+                                    <span class="inline-block px-1.5 py-0.5 rounded bg-[#0B3D2E] text-[#FACC15] text-[9px] font-black uppercase">Multi-Escola</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-2.5 px-3 text-center font-bold text-slate-700">{{ p.anos_resumo }}</td>
+                                <td class="py-2.5 px-3 text-slate-600">{{ p.disciplinas|join(', ') }}</td>
+                                <td class="py-2.5 px-3 text-center">
+                                    <span class="px-2.5 py-0.5 rounded-full font-black {{ 'bg-emerald-100 text-emerald-800' if p.status == 'META' else ('bg-amber-100 text-amber-800' if p.status == 'ATENCAO' else ('bg-rose-100 text-rose-800' if p.status == 'CRITICO' else 'bg-slate-100 text-slate-500')) }}">
+                                        {{ p.media_turmas_fmt }}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 text-center font-extrabold">
+                                    {% if p.delta is not none %}
+                                    <span class="{{ 'text-emerald-600' if p.delta >= 0 else 'text-rose-600' }}">
+                                        {{ '+' if p.delta > 0 else '' }}{{ '%.2f'|format(p.delta)|replace('.', ',') }}
+                                    </span>
+                                    {% else %}
+                                    <span class="text-slate-300">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" class="text-center py-8 text-slate-400">Nenhum professor com anos (1º ao 9º) cadastrados ainda. Edite os professores em <strong>/sistema</strong> para vinculá-los aos anos e escolas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PANE 3: TURMAS SEM PROFESSOR -->
+            <div id="tabPane_cobertura" class="p-4 hidden">
+                {% if dados.turmas_sem_professor %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {% for t in dados.turmas_sem_professor %}
+                    <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-800 truncate">{{ t.escola_nome }}</div>
+                            <div class="text-[11px] font-extrabold text-amber-800">{{ t.ano_label }} sem professor vinculado</div>
+                        </div>
+                        <a href="{{ url_for('sistema') }}" class="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-[#0B3D2E] text-white shrink-0">Vincular</a>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-xs text-emerald-700 font-bold text-center py-8">Todas as turmas ofertadas pelas escolas já possuem professores vinculados!</p>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <!-- MODAL: NOVO CICLO DE AVALIAÇÃO -->
+    <div id="modalNovoCiclo" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-black text-[#0B3D2E] flex items-center gap-2"><i class="ph-bold ph-calendar-plus"></i> Novo Ciclo de Avaliação</h3>
+                <button type="button" onclick="document.getElementById('modalNovoCiclo').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <form method="POST" action="{{ url_for('salvar_ciclo_avaliacao_educacao') }}" class="space-y-3.5">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="secretaria_id" value="{{ secretaria.id }}">
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome do Ciclo / Prova *</label>
+                    <input type="text" name="nome" required placeholder="Ex.: 1ª Avaliação Diagnóstica 2026 / Simulado SAEB" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Ano Letivo</label>
+                        <input type="number" name="ano_letivo" value="{{ ano_atual }}" min="2020" max="2035" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Data de Aplicação</label>
+                        <input type="date" name="data_aplicacao" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tipo de Avaliação</label>
+                        <select name="tipo_avaliacao" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                            {% for code, lbl in tipos_avaliacao %}
+                            <option value="{{ code }}">{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Escala de Pontuação</label>
+                        <select name="escala_tipo" id="selEscalaCiclo" onchange="ajustarMetasEscala(this.value)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                            <option value="NOTA_0_10">Nota de 0 a 10 (IDEB / Bimestral)</option>
+                            <option value="PERCENTUAL_0_100">Percentual de 0% a 100% (SAEB / Acertos)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-emerald-700 mb-1">Meta da Rede (Verde ≥)</label>
+                        <input type="text" name="meta_rede" id="inpMetaRede" value="6.0" class="w-full border border-emerald-200 rounded-xl px-3 py-2 text-xs font-black text-emerald-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-rose-700 mb-1">Limite Crítico (Vermelho &lt;)</label>
+                        <input type="text" name="faixa_atencao" id="inpFaixaAtencao" value="4.5" class="w-full border border-rose-200 rounded-xl px-3 py-2 text-xs font-black text-rose-800">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="document.getElementById('modalNovoCiclo').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-[#FACC15] text-xs font-black">Criar Ciclo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: LANÇAMENTO RÁPIDO EM GRADE -->
+    {% if ciclo_atual %}
+    <div id="modalLancarAvaliacoes" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 sm:p-5 bg-[#0B3D2E] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm sm:text-base font-black flex items-center gap-2"><i class="ph-bold ph-pencil-line text-[#FACC15]"></i> Lançar Índices por Escola e Ano</h3>
+                    <p class="text-[11px] text-emerald-200">Ciclo: {{ ciclo_atual.nome }} • Escala: {{ '0% a 100%' if ciclo_atual.escala_tipo == 'PERCENTUAL_0_100' else '0 a 10' }}</p>
+                </div>
+                <button type="button" onclick="document.getElementById('modalLancarAvaliacoes').classList.add('hidden')" class="text-emerald-200 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <form method="POST" action="{{ url_for('lancar_indicadores_educacao') }}" class="flex-1 overflow-y-auto p-5 space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="secretaria_id" value="{{ secretaria.id }}">
+                <input type="hidden" name="ciclo_id" value="{{ ciclo_atual.id }}">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Selecione a Escola *</label>
+                        <select name="local_trabalho_id" id="selEscolaGrade" required onchange="carregarGradeEscola()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                            <option value="">Escolha a escola...</option>
+                            {% for esc in escolas %}
+                            <option value="{{ esc.id }}">{{ esc.nome }}{% if esc.anos_ofertados_resumo %} ({{ esc.anos_ofertados_resumo }}){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Componente Curricular *</label>
+                        <select name="componente" id="selCompGrade" onchange="carregarGradeEscola()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                            {% for code, lbl in componentes_avaliacao %}
+                            <option value="{{ code }}" {{ 'selected' if dados.componente_filtro == code else '' }}>{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div id="wrapGradeEscola" class="border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="p-6 text-center text-xs text-slate-400">Selecione uma escola acima para carregar a grade dos anos ofertados e seus professores.</div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="document.getElementById('modalLancarAvaliacoes').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-[#FACC15] text-xs font-black">Salvar Avaliações da Escola</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- MODAL RAIO-X DA TURMA (AO CLICAR NO MAPA DE CALOR) -->
+    <div id="modalRaioX" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200">
+            <div class="p-4 sm:p-5 bg-[#0B3D2E] text-white flex items-center justify-between sticky top-0">
+                <div>
+                    <span id="rxAnoBadge" class="px-2 py-0.5 rounded bg-[#FACC15] text-[#0B3D2E] text-[10px] font-black uppercase"></span>
+                    <h3 id="rxEscolaTitulo" class="text-base font-black mt-1"></h3>
+                </div>
+                <button type="button" onclick="document.getElementById('modalRaioX').classList.add('hidden')" class="text-emerald-200 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div id="rxConteudo" class="p-5 space-y-4 text-xs"></div>
+        </div>
+    </div>
+
+    <script>
+        const DADOS_DASH = {{ dados|tojson }};
+        const CICLO_ATUAL_ID = {{ (ciclo_atual.id if ciclo_atual else None)|tojson }};
+        const SEC_ATUAL_ID = {{ secretaria.id|tojson }};
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function abrirModalNovoCiclo() {
+            document.getElementById('modalNovoCiclo').classList.remove('hidden');
+        }
+
+        function ajustarMetasEscala(escala) {
+            const m = document.getElementById('inpMetaRede');
+            const a = document.getElementById('inpFaixaAtencao');
+            if (escala === 'PERCENTUAL_0_100') {
+                if (m) m.value = '70.0';
+                if (a) a.value = '50.0';
+            } else {
+                if (m) m.value = '6.0';
+                if (a) a.value = '4.5';
+            }
+        }
+
+        function abrirModalLancar() {
+            const mod = document.getElementById('modalLancarAvaliacoes');
+            if (mod) mod.classList.remove('hidden');
+        }
+
+        async function carregarGradeEscola() {
+            const eid = document.getElementById('selEscolaGrade')?.value;
+            const comp = document.getElementById('selCompGrade')?.value || 'GERAL';
+            const wrap = document.getElementById('wrapGradeEscola');
+            if (!eid || !CICLO_ATUAL_ID || !wrap) return;
+            wrap.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Carregando anos ofertados e professores...</div>';
+            try {
+                const resp = await fetch(`/api/educacao/indicadores/grade?secretaria_id=${SEC_ATUAL_ID}&ciclo_id=${CICLO_ATUAL_ID}&local_trabalho_id=${eid}&componente=${encodeURIComponent(comp)}`);
+                const d = await resp.json();
+                if (!d.success) {
+                    wrap.innerHTML = `<div class="p-4 text-xs text-rose-600 font-bold">${esc(d.message)}</div>`;
+                    return;
+                }
+                const step = d.escala_tipo === 'PERCENTUAL_0_100' ? '0.1' : '0.01';
+                const maxV = d.escala_tipo === 'PERCENTUAL_0_100' ? '100' : '10';
+                const lblNota = d.escala_tipo === 'PERCENTUAL_0_100' ? 'Índice (0–100%)' : 'Nota (0–10)';
+                let rows = d.linhas.map(l => `
+                    <tr class="border-t border-slate-100">
+                        <td class="p-2.5 font-black text-slate-800 whitespace-nowrap">
+                            <input type="hidden" name="ano_escolar[]" value="${l.ano_escolar}">
+                            ${esc(l.ano_label)}
+                        </td>
+                        <td class="p-2.5 text-[10.5px] text-slate-600 max-w-[200px]">
+                            ${l.professores.length ? l.professores.map(p => `<div class="truncate" title="${esc(p)}">• ${esc(p)}</div>`).join('') : '<span class="text-amber-700 font-bold">Sem professor vinculado</span>'}
+                        </td>
+                        <td class="p-2"><input type="number" step="${step}" min="0" max="${maxV}" name="indice_${l.ano_escolar}" value="${l.indice_valor ?? ''}" placeholder="Ex.: ${maxV === '100' ? '72.5' : '6.8'}" class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-black text-center"></td>
+                        <td class="p-2"><input type="number" step="0.1" min="0" max="100" name="pct_prof_${l.ano_escolar}" value="${l.pct_proficiente ?? ''}" placeholder="%" class="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center"></td>
+                        <td class="p-2"><input type="number" step="0.1" min="0" max="100" name="pct_ab_${l.ano_escolar}" value="${l.pct_abaixo_basico ?? ''}" placeholder="%" class="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center"></td>
+                        <td class="p-2"><input type="number" min="0" name="al_av_${l.ano_escolar}" value="${l.alunos_avaliados ?? ''}" placeholder="Qtd" class="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center"></td>
+                        <td class="p-2"><input type="text" name="obs_${l.ano_escolar}" value="${esc(l.observacao_pedagogica)}" placeholder="Dificuldades / plano de ação" class="w-full min-w-[150px] border border-slate-200 rounded-lg px-2 py-1.5 text-xs"></td>
+                    </tr>
+                `).join('');
+
+                wrap.innerHTML = `
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
+                                <tr>
+                                    <th class="p-2.5 text-left">Ano</th>
+                                    <th class="p-2.5 text-left">Professores na Turma</th>
+                                    <th class="p-2.5 text-center">${lblNota}</th>
+                                    <th class="p-2.5 text-center">% Profic.</th>
+                                    <th class="p-2.5 text-center">% Dific.</th>
+                                    <th class="p-2.5 text-center">Alunos</th>
+                                    <th class="p-2.5 text-left">Observação Pedagógica</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                `;
+            } catch (e) {
+                wrap.innerHTML = '<div class="p-4 text-xs text-rose-600 font-bold">Erro ao carregar grade da escola.</div>';
+            }
+        }
+
+        function abrirRaioXCelula(cel) {
+            document.getElementById('rxAnoBadge').textContent = cel.ano_label;
+            document.getElementById('rxEscolaTitulo').textContent = cel.escola_nome;
+            const profsHtml = (cel.professores && cel.professores.length)
+                ? cel.professores.map(p => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-slate-800">${esc(p.nome)}</div>
+                            <div class="text-[10.5px] text-slate-500">${esc(p.disciplina)}${p.turno ? ' • ' + esc(p.turno) : ''}</div>
+                        </div>
+                        ${p.multi_escola ? `<span class="px-2 py-0.5 rounded-full bg-[#0B3D2E] text-[#FACC15] text-[9.5px] font-black">${p.qtd_escolas} Escolas</span>` : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[9.5px] font-bold">Sede</span>'}
+                    </div>
+                `).join('')
+                : '<p class="text-rose-600 font-bold">Nenhum professor vinculado a este ano nesta escola.</p>';
+
+            const compsHtml = (cel.componentes && cel.componentes.length)
+                ? cel.componentes.map(c => `
+                    <div class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700">${esc(c.label)}</span>
+                        <span class="font-black text-slate-900">${esc(c.valor_fmt)}</span>
+                    </div>
+                `).join('')
+                : '<p class="text-slate-400">Sem lançamentos por componente neste ciclo.</p>';
+
+            const histHtml = (cel.historico && cel.historico.length)
+                ? cel.historico.map(h => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
+                        ${esc(h.ciclo_nome)}: <strong class="text-[#0B3D2E]">${esc(h.valor_fmt)}</strong>
+                    </span>
+                `).join('')
+                : '<p class="text-slate-400">Sem histórico de ciclos anteriores.</p>';
+
+            document.getElementById('rxConteudo').innerHTML = `
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="p-3 rounded-xl bg-slate-50 border text-center">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-400">Índice Atual</div>
+                        <div class="text-xl font-black text-slate-900 mt-1">${esc(cel.valor_fmt)}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-center">
+                        <div class="text-[10px] font-extrabold uppercase text-emerald-700">% Proficiente</div>
+                        <div class="text-xl font-black text-emerald-800 mt-1">${cel.pct_proficiente != null ? cel.pct_proficiente + '%' : '—'}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-center">
+                        <div class="text-[10px] font-extrabold uppercase text-rose-700">% Dificuldade</div>
+                        <div class="text-xl font-black text-rose-800 mt-1">${cel.pct_abaixo_basico != null ? cel.pct_abaixo_basico + '%' : '—'}</div>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-[11px] font-black uppercase text-slate-500 mb-2">Professores Lotados nesta Turma</h4>
+                    <div class="space-y-2">${profsHtml}</div>
+                </div>
+                <div>
+                    <h4 class="text-[11px] font-black uppercase text-slate-500 mb-2">Notas por Componente neste Ciclo</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${compsHtml}</div>
+                </div>
+                <div>
+                    <h4 class="text-[11px] font-black uppercase text-slate-500 mb-2">Evolução Histórica</h4>
+                    <div class="flex flex-wrap gap-1.5">${histHtml}</div>
+                </div>
+                ${cel.observacao ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><strong class="text-amber-900 block mb-0.5">Diagnóstico / Plano de Intervenção:</strong><span class="text-amber-950">${esc(cel.observacao)}</span></div>` : ''}
+            `;
+            document.getElementById('modalRaioX').classList.remove('hidden');
+        }
+
+        function trocarAbaDetalhe(aba) {
+            ['criticas', 'professores', 'cobertura'].forEach(k => {
+                const pane = document.getElementById('tabPane_' + k);
+                const btn = document.getElementById('tabBtn_' + k);
+                if (pane) pane.classList.toggle('hidden', k !== aba);
+                if (btn) {
+                    btn.className = k === aba
+                        ? 'px-4 py-2.5 rounded-t-xl text-xs font-extrabold bg-[#0B3D2E] text-white'
+                        : 'px-4 py-2.5 rounded-t-xl text-xs font-bold text-slate-600 hover:bg-slate-200/60';
+                }
+            });
+        }
+
+        function filtrarProfessoresTabela(termo) {
+            const q = (termo || '').trim().toLowerCase();
+            document.querySelectorAll('#tbodyProfessoresInd .prof-row').forEach(tr => {
+                tr.classList.toggle('hidden', q && !(tr.dataset.busca || '').includes(q));
+            });
+        }
+
+        // Inicializa Gráficos Chart.js
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!CICLO_ATUAL_ID) return;
+            const rank = (DADOS_DASH.ranking_escolas || []).slice(0, 12);
+            const ctxRank = document.getElementById('chartRankingEscolas');
+            if (ctxRank && rank.length) {
+                new Chart(ctxRank, {
+                    type: 'bar',
+                    data: {
+                        labels: rank.map(e => e.escola_nome.length > 22 ? e.escola_nome.slice(0, 22) + '…' : e.escola_nome),
+                        datasets: [{
+                            label: 'Média',
+                            data: rank.map(e => e.media),
+                            backgroundColor: rank.map(e => e.status === 'META' ? '#10B981' : (e.status === 'ATENCAO' ? '#F59E0B' : '#EF4444')),
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            }
+
+            const porAno = DADOS_DASH.desempenho_por_ano || [];
+            const ctxAno = document.getElementById('chartPorAno');
+            if (ctxAno) {
+                new Chart(ctxAno, {
+                    type: 'bar',
+                    data: {
+                        labels: porAno.map(a => a.label),
+                        datasets: [{
+                            label: 'Média da Rede',
+                            data: porAno.map(a => a.media),
+                            backgroundColor: porAno.map(a => a.status === 'META' ? '#0B3D2E' : (a.status === 'ATENCAO' ? '#F59E0B' : (a.status === 'CRITICO' ? '#EF4444' : '#CBD5E1'))),
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            }
+
+            const evol = (DADOS_DASH.evolucao_ciclos || []).filter(c => c.media != null);
+            const ctxEv = document.getElementById('chartEvolucaoCiclos');
+            if (ctxEv && evol.length) {
+                new Chart(ctxEv, {
+                    type: 'line',
+                    data: {
+                        labels: evol.map(c => c.nome),
+                        datasets: [{
+                            label: 'Média Geral',
+                            data: evol.map(c => c.media),
+                            borderColor: '#0B3D2E',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 4,
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            }
+        });
+    </script>
+    <script src="{{ url_for('static', filename='js/inactivity.js') }}"></script>
+</body>
+</html>

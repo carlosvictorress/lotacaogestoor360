@@ -460,12 +460,80 @@
 
                             <div class="md:col-span-2">
                                 <label class="form-label">Local de Trabalho*</label>
-                                <select id="local_trabalho_id" name="local_trabalho_id" class="form-input bg-white" required>
+                                <select id="local_trabalho_id" name="local_trabalho_id" onchange="atualizarOfertaEscolaPrincipal(); sincronizarLotacoesProfessorJson();" class="form-input bg-white" required>
                                     <option value="" disabled selected>{{ 'Selecione a Secretaria primeiro...' if is_global_scope else 'Selecione o Local' }}</option>
                                     {% for l in locais_opcoes %}
-                                        <option value="{{ l.id }}" data-secretaria-id="{{ l.secretaria_id or '' }}">{{ l.nome }}</option>
+                                        <option value="{{ l.id }}" data-secretaria-id="{{ l.secretaria_id or '' }}" data-anos-ofertados='{{ l.anos_ofertados_lista|tojson }}'>{{ l.nome }}</option>
                                     {% endfor %}
                                 </select>
+                            </div>
+
+                            <!-- BLOCO DINÂMICO: ATUAÇÃO PEDAGÓGICA DO PROFESSOR (1º AO 9º ANO + MULTI-ESCOLA) -->
+                            <div id="bloco_professor_pedagogico" class="md:col-span-4 hidden rounded-2xl border-2 border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/25 p-4 space-y-4">
+                                <input type="hidden" id="lotacoes_pedagogicas_json" name="lotacoes_pedagogicas_json" value="[]">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-200/80 dark:border-emerald-800">
+                                    <div>
+                                        <h4 class="text-xs font-extrabold uppercase tracking-wide text-[#0B3D2E] dark:text-emerald-300 flex items-center gap-1.5">
+                                            <i class="ph-bold ph-graduation-cap text-base"></i> Atuação Pedagógica do Professor (1º ao 9º Ano & Multi-Escola)
+                                        </h4>
+                                        <p class="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+                                            Marque os anos em que este professor leciona na escola principal e, se atuar em mais escolas, adicione abaixo. Isso alimenta automaticamente os Indicadores Educacionais.
+                                        </p>
+                                    </div>
+                                    <button type="button" onclick="adicionarEscolaExtraProfessor()"
+                                            class="px-3 py-1.5 rounded-xl bg-[#0B3D2E] hover:bg-[#14532D] text-[#FACC15] text-[11px] font-extrabold shadow-sm transition flex items-center gap-1">
+                                        <i class="ph-bold ph-plus-circle"></i> Adicionar Outra Escola
+                                    </button>
+                                </div>
+
+                                <!-- Escola Principal (espelha Local de Trabalho acima) -->
+                                <div class="bg-white dark:bg-gray-800 rounded-xl border border-emerald-200/80 dark:border-gray-700 p-3.5 space-y-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-[#0B3D2E] text-[10px] font-extrabold uppercase">Escola Principal</span>
+                                            <span id="lblEscolaPrincipalProf" class="text-xs font-bold text-gray-800 dark:text-gray-100">Selecione o Local de Trabalho acima</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1">
+                                            <button type="button" onclick="marcarAnosPrincipalProf([1,2,3,4,5])" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100">1º–5º</button>
+                                            <button type="button" onclick="marcarAnosPrincipalProf([6,7,8,9])" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100">6º–9º</button>
+                                            <button type="button" onclick="marcarAnosPrincipalProf([1,2,3,4,5,6,7,8,9])" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100">Todos</button>
+                                            <button type="button" onclick="marcarAnosPrincipalProf([])" class="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-500 hover:bg-gray-100">Limpar</button>
+                                        </div>
+                                    </div>
+
+                                    <div id="gridAnosPrincipalProf" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
+                                        {% for ano_n in range(1, 10) %}
+                                        <label data-ano-pill="{{ ano_n }}" class="prof-ano-pill-principal flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50/70 dark:bg-gray-700/60 text-xs font-bold text-gray-700 dark:text-gray-200 cursor-pointer hover:border-emerald-500 transition">
+                                            <input type="checkbox" name="prof_anos_principal" value="{{ ano_n }}" onchange="sincronizarLotacoesProfessorJson()" class="chk-prof-ano-principal rounded text-emerald-700 focus:ring-emerald-600">
+                                            <span>{{ ano_n }}º Ano</span>
+                                        </label>
+                                        {% endfor %}
+                                    </div>
+                                    <p id="hintOfertaEscolaPrincipal" class="text-[10.5px] text-emerald-700 dark:text-emerald-400 hidden"></p>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Disciplina / Componente (Opcional)</label>
+                                            <select id="prof_disciplina_principal" name="prof_disciplina_principal" onchange="sincronizarLotacoesProfessorJson()" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
+                                                {% for d in disciplinas_padrao %}
+                                                <option value="{{ d }}">{{ d }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Turno (Opcional)</label>
+                                            <select id="prof_turno_principal" name="prof_turno_principal" onchange="sincronizarLotacoesProfessorJson()" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-xl px-2.5 py-2 text-xs font-semibold">
+                                                <option value="">Não informado</option>
+                                                {% for t in turnos_padrao %}
+                                                <option value="{{ t }}">{{ t }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Escolas Adicionais (Multi-Escola) -->
+                                <div id="listaEscolasAdicionaisProf" class="space-y-3"></div>
                             </div>
 
                             <div>
@@ -555,7 +623,19 @@
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                 <td class="px-6 py-4 font-bold dark:text-white">{{ f.nome }}</td>
                                 <td class="px-6 py-4 text-gray-600 dark:text-gray-300">{{ f.cpf }}</td>
-                                <td class="px-6 py-4 text-gray-600 dark:text-gray-300">{{ f.funcao.nome if f.funcao else 'N/A' }}</td>
+                                <td class="px-6 py-4 text-gray-600 dark:text-gray-300">
+                                    <div>{{ f.funcao.nome if f.funcao else 'N/A' }}</div>
+                                    {% set lp = mapa_lotacoes_prof.get(f.id) %}
+                                    {% if lp and lp.anos_resumo %}
+                                    <div class="mt-1 inline-flex flex-wrap items-center gap-1 text-[10px] font-bold text-[#0B3D2E] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800 px-2 py-0.5 rounded-full">
+                                        <i class="ph-bold ph-graduation-cap"></i>
+                                        <span>{{ lp.anos_resumo }}</span>
+                                        {% if lp.qtd_escolas > 1 %}
+                                        <span class="px-1.5 py-0.2 rounded bg-[#0B3D2E] text-[#FACC15]">{{ lp.qtd_escolas }} escolas</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                </td>
                                 <td class="px-6 py-4 flex justify-center gap-2">
                                     <button type="button" onclick='carregarDados({
                                         id: {{ f.id }},
@@ -619,7 +699,8 @@
                                         povoado_comunidade: {{ (f.povoado_comunidade or '')|tojson }},
                                         gratificacao_valor: {{ (f.gratificacao_valor or 0)|tojson }},
                                         ano_exercicio_atual: {{ (f.ano_exercicio_atual or 2026)|tojson }},
-                                        tem_foto_3x4: {{ 'true' if f.foto_3x4_b64 else 'false' }}
+                                        tem_foto_3x4: {{ 'true' if f.foto_3x4_b64 else 'false' }},
+                                        lotacoes_pedagogicas: {{ (mapa_lotacoes_prof.get(f.id, {}).get('escolas', []))|tojson }}
                                     })' class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Editar">
                                         <i class="ph ph-pencil-simple text-xl"></i>
                                     </button>
@@ -1047,7 +1128,9 @@
                 document.getElementById('funcao_id').value = data.funcao_id || '';
                 document.getElementById('local_trabalho_id').value = data.local_trabalho_id || '';
             }
-            document.getElementById('crianca_assistida').value = data.crianca_assistida; 
+            document.getElementById('crianca_assistida').value = data.crianca_assistida;
+            toggleApoioField();
+            carregarLotacoesProfessorNoForm(data.lotacoes_pedagogicas || [], data.local_trabalho_id); 
             document.getElementById('tipo_vinculo').value = data.tipo_vinculo; 
             document.getElementById('classe').value = data.classe; 
             document.getElementById('contracheque').value = data.contracheque; 
@@ -1386,6 +1469,229 @@
             toggleApoioField();
         }
 
+        const DISCIPLINAS_PADRAO = {{ (disciplinas_padrao or [])|tojson }};
+        const TURNOS_PADRAO = {{ (turnos_padrao or [])|tojson }};
+        let extraEscolaSeq = 0;
+
+        function ehFuncaoProfessorTexto(txt) {
+            const norm = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+            return norm.includes('PROFESSOR') || norm.includes('DOCENTE') || norm.startsWith('PROF.') || norm.startsWith('PROF ');
+        }
+
+        function obterAnosOfertadosLocal(localId) {
+            if (!localSelect || !localId) return [];
+            const opt = Array.from(localSelect.options).find(o => String(o.value) === String(localId));
+            if (!opt || !opt.dataset.anosOfertados) return [];
+            try {
+                const arr = JSON.parse(opt.dataset.anosOfertados);
+                return Array.isArray(arr) ? arr.map(Number) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function aplicarDestaqueOferta(containerEl, anosOfertados, hintEl) {
+            if (!containerEl) return;
+            const temOferta = Array.isArray(anosOfertados) && anosOfertados.length > 0;
+            const setOf = new Set(anosOfertados.map(Number));
+            containerEl.querySelectorAll('[data-ano-pill]').forEach((lbl) => {
+                const ano = Number(lbl.dataset.anoPill);
+                const ofertado = !temOferta || setOf.has(ano);
+                if (temOferta && !ofertado) {
+                    lbl.classList.add('opacity-45', 'border-dashed');
+                    lbl.title = 'Este ano não consta nos anos ofertados configurados para esta escola';
+                } else {
+                    lbl.classList.remove('opacity-45', 'border-dashed');
+                    lbl.title = temOferta ? 'Ano ofertado por esta escola' : '';
+                }
+            });
+            if (hintEl) {
+                if (temOferta) {
+                    hintEl.textContent = 'Anos configurados para esta escola: ' + anosOfertados.map(a => a + 'º').join(', ') + ' Ano.';
+                    hintEl.classList.remove('hidden');
+                } else {
+                    hintEl.textContent = '';
+                    hintEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function atualizarOfertaEscolaPrincipal() {
+            const lbl = document.getElementById('lblEscolaPrincipalProf');
+            const grid = document.getElementById('gridAnosPrincipalProf');
+            const hint = document.getElementById('hintOfertaEscolaPrincipal');
+            if (!localSelect) return;
+            const opt = localSelect.selectedIndex >= 0 ? localSelect.options[localSelect.selectedIndex] : null;
+            if (lbl) {
+                lbl.textContent = (opt && opt.value) ? opt.textContent : 'Selecione o Local de Trabalho acima';
+            }
+            aplicarDestaqueOferta(grid, obterAnosOfertadosLocal(localSelect.value), hint);
+        }
+
+        function marcarAnosPrincipalProf(lista) {
+            const s = new Set((lista || []).map(Number));
+            document.querySelectorAll('.chk-prof-ano-principal').forEach(chk => {
+                chk.checked = s.has(Number(chk.value));
+            });
+            sincronizarLotacoesProfessorJson();
+        }
+
+        function construirOpcoesEscolasVisiveis(selectedId) {
+            if (!localSelect) return '<option value="">Selecione a Escola...</option>';
+            let html = '<option value="">Selecione a Escola adicional...</option>';
+            Array.from(localSelect.options).forEach((opt) => {
+                if (!opt.value || opt.hidden || opt.disabled) return;
+                const sel = String(opt.value) === String(selectedId || '') ? ' selected' : '';
+                html += `<option value="${opt.value}"${sel}>${opt.textContent}</option>`;
+            });
+            return html;
+        }
+
+        function adicionarEscolaExtraProfessor(preset = null) {
+            const container = document.getElementById('listaEscolasAdicionaisProf');
+            if (!container) return;
+            extraEscolaSeq += 1;
+            const uid = 'extraEsc_' + extraEscolaSeq;
+            const escolaId = preset ? (preset.local_trabalho_id || '') : '';
+            const anosSel = new Set((preset && Array.isArray(preset.anos) ? preset.anos : []).map(Number));
+            const discSel = (preset && preset.disciplina) ? preset.disciplina : 'POLIVALENTE / GERAL';
+            const turnoSel = (preset && preset.turno) ? preset.turno : '';
+
+            const discOpts = DISCIPLINAS_PADRAO.map(d => `<option value="${d}"${d === discSel ? ' selected' : ''}>${d}</option>`).join('');
+            const turnoOpts = '<option value="">Não informado</option>' + TURNOS_PADRAO.map(t => `<option value="${t}"${t === turnoSel ? ' selected' : ''}>${t}</option>`).join('');
+            const anosHtml = [1,2,3,4,5,6,7,8,9].map(a => `
+                <label data-ano-pill="${a}" class="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50/70 dark:bg-gray-700/60 text-[11px] font-bold text-gray-700 dark:text-gray-200 cursor-pointer hover:border-emerald-500">
+                    <input type="checkbox" value="${a}" ${anosSel.has(a) ? 'checked' : ''} onchange="sincronizarLotacoesProfessorJson()" class="chk-extra-ano rounded text-emerald-700">
+                    <span>${a}º Ano</span>
+                </label>
+            `).join('');
+
+            const card = document.createElement('div');
+            card.id = uid;
+            card.className = 'card-escola-extra bg-white dark:bg-gray-800 rounded-xl border border-indigo-200/80 dark:border-gray-700 p-3.5 space-y-3';
+            card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">Escola Adicional (Multi-Escola)</span>
+                    <button type="button" onclick="removerEscolaExtraProfessor('${uid}')" class="text-[11px] font-bold text-red-600 hover:underline flex items-center gap-1">
+                        <i class="ph ph-trash"></i> Remover escola
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Escola Adicional *</label>
+                        <select class="sel-extra-escola w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-xl px-2.5 py-2 text-xs font-bold" onchange="atualizarOfertaExtraCard('${uid}'); sincronizarLotacoesProfessorJson();">
+                            ${construirOpcoesEscolasVisiveis(escolaId)}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Disciplina</label>
+                        <select class="sel-extra-disc w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-xl px-2.5 py-2 text-xs font-semibold" onchange="sincronizarLotacoesProfessorJson()">
+                            ${discOpts}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-500 mb-1">Turno</label>
+                        <select class="sel-extra-turno w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 rounded-xl px-2.5 py-2 text-xs font-semibold" onchange="sincronizarLotacoesProfessorJson()">
+                            ${turnoOpts}
+                        </select>
+                    </div>
+                </div>
+                <div class="grid-extra-anos grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">${anosHtml}</div>
+                <p class="hint-extra-oferta text-[10.5px] text-indigo-700 dark:text-indigo-300 hidden"></p>
+            `;
+            container.appendChild(card);
+            atualizarOfertaExtraCard(uid);
+            sincronizarLotacoesProfessorJson();
+        }
+
+        function atualizarOfertaExtraCard(uid) {
+            const card = document.getElementById(uid);
+            if (!card) return;
+            const sel = card.querySelector('.sel-extra-escola');
+            const grid = card.querySelector('.grid-extra-anos');
+            const hint = card.querySelector('.hint-extra-oferta');
+            aplicarDestaqueOferta(grid, obterAnosOfertadosLocal(sel ? sel.value : ''), hint);
+        }
+
+        function removerEscolaExtraProfessor(uid) {
+            const card = document.getElementById(uid);
+            if (card) card.remove();
+            sincronizarLotacoesProfessorJson();
+        }
+
+        function carregarLotacoesProfessorNoForm(escolasLista, principalLocalId) {
+            // Limpa estado anterior
+            document.querySelectorAll('.chk-prof-ano-principal').forEach(c => { c.checked = false; });
+            const extraWrap = document.getElementById('listaEscolasAdicionaisProf');
+            if (extraWrap) extraWrap.innerHTML = '';
+            const discPrin = document.getElementById('prof_disciplina_principal');
+            const turnoPrin = document.getElementById('prof_turno_principal');
+            if (discPrin) discPrin.value = 'POLIVALENTE / GERAL';
+            if (turnoPrin) turnoPrin.value = '';
+
+            atualizarOfertaEscolaPrincipal();
+            if (!Array.isArray(escolasLista) || !escolasLista.length) {
+                sincronizarLotacoesProfessorJson();
+                return;
+            }
+
+            let principalPreenchida = false;
+            escolasLista.forEach((item) => {
+                const isPrin = !principalPreenchida && (
+                    Boolean(item.principal) ||
+                    (principalLocalId && String(item.local_trabalho_id) === String(principalLocalId))
+                );
+                if (isPrin) {
+                    principalPreenchida = true;
+                    const setA = new Set((item.anos || []).map(Number));
+                    document.querySelectorAll('.chk-prof-ano-principal').forEach(c => {
+                        c.checked = setA.has(Number(c.value));
+                    });
+                    if (discPrin && item.disciplina) discPrin.value = item.disciplina;
+                    if (turnoPrin && item.turno) turnoPrin.value = item.turno;
+                } else {
+                    adicionarEscolaExtraProfessor(item);
+                }
+            });
+            sincronizarLotacoesProfessorJson();
+        }
+
+        function sincronizarLotacoesProfessorJson() {
+            const hidden = document.getElementById('lotacoes_pedagogicas_json');
+            if (!hidden) return;
+            const bloco = document.getElementById('bloco_professor_pedagogico');
+            if (!bloco || bloco.classList.contains('hidden')) {
+                hidden.value = '[]';
+                return;
+            }
+            const lista = [];
+            const prinId = localSelect ? Number(localSelect.value || 0) : 0;
+            const anosPrin = Array.from(document.querySelectorAll('.chk-prof-ano-principal:checked')).map(c => Number(c.value));
+            if (prinId && anosPrin.length) {
+                lista.push({
+                    local_trabalho_id: prinId,
+                    anos: anosPrin,
+                    disciplina: (document.getElementById('prof_disciplina_principal')?.value) || 'POLIVALENTE / GERAL',
+                    turno: (document.getElementById('prof_turno_principal')?.value) || '',
+                    principal: true,
+                });
+            }
+            document.querySelectorAll('#listaEscolasAdicionaisProf .card-escola-extra').forEach((card) => {
+                const eid = Number(card.querySelector('.sel-extra-escola')?.value || 0);
+                const anos = Array.from(card.querySelectorAll('.chk-extra-ano:checked')).map(c => Number(c.value));
+                if (eid && anos.length) {
+                    lista.push({
+                        local_trabalho_id: eid,
+                        anos: anos,
+                        disciplina: (card.querySelector('.sel-extra-disc')?.value) || 'POLIVALENTE / GERAL',
+                        turno: (card.querySelector('.sel-extra-turno')?.value) || '',
+                        principal: false,
+                    });
+                }
+            });
+            hidden.value = JSON.stringify(lista);
+        }
+
         function toggleApoioField() {
             const optTxt = (funcaoSelect && funcaoSelect.selectedIndex >= 0)
                 ? String(funcaoSelect.options[funcaoSelect.selectedIndex].text || '').toUpperCase()
@@ -1399,10 +1705,26 @@
                 campoCrianca.classList.add('hidden');
                 inputCrianca.value = '';
             }
+
+            const blocoProf = document.getElementById('bloco_professor_pedagogico');
+            if (blocoProf) {
+                const isProf = Boolean(funcaoSelect && funcaoSelect.value) && ehFuncaoProfessorTexto(optTxt);
+                blocoProf.classList.toggle('hidden', !isProf);
+                if (isProf) {
+                    atualizarOfertaEscolaPrincipal();
+                }
+                sincronizarLotacoesProfessorJson();
+            }
         }
         if (funcaoSelect) funcaoSelect.addEventListener('change', toggleApoioField);
+        const mainFormSistema = document.querySelector('form[action="/sistema"], form[method="POST"]');
+        if (mainFormSistema) {
+            mainFormSistema.addEventListener('submit', sincronizarLotacoesProfessorJson);
+        }
         if (document.getElementById('secretaria_id')) {
             filtrarEstruturaPorSecretaria(document.getElementById('secretaria_id').value);
+        } else {
+            toggleApoioField();
         }
 
         function filtrarTabelaFichas() {

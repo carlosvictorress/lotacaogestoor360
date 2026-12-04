@@ -40,6 +40,7 @@ import gestoor_sign_service
 import app_servidor_service
 import pwa_native_service
 import contrato_template_service
+import educacao_indicadores_service
 
 load_dotenv()
 
@@ -260,6 +261,91 @@ class LocalTrabalho(db.Model):
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
     raio_permitido = db.Column(db.Integer, default=50)
+    # Somente Educação: lista JSON dos anos ofertados pela escola (1º ao 9º Ano), ex: "[1,2,3,4,5]"
+    anos_ofertados = db.Column(db.String(100), nullable=True)
+
+    @property
+    def anos_ofertados_lista(self):
+        return educacao_indicadores_service.parse_anos_ofertados(self.anos_ofertados)
+
+    @property
+    def anos_ofertados_resumo(self):
+        return educacao_indicadores_service.formatar_anos_resumo(self.anos_ofertados_lista)
+
+
+class ProfessorLotacaoPedagogica(db.Model):
+    """Vincula professores a uma ou mais escolas e aos anos escolares (1º ao 9º Ano) em que lecionam."""
+    __tablename__ = "professor_lotacao_pedagogica"
+
+    id = db.Column(db.Integer, primary_key=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=False, index=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id", ondelete="CASCADE"), nullable=False, index=True)
+    local_trabalho_id = db.Column(db.Integer, db.ForeignKey("local_trabalho.id", ondelete="CASCADE"), nullable=False, index=True)
+    ano_escolar = db.Column(db.Integer, nullable=False, index=True)  # 1 a 9 (1º ao 9º Ano)
+    disciplina = db.Column(db.String(60), default="POLIVALENTE / GERAL")
+    turno = db.Column(db.String(20), nullable=True)
+    principal = db.Column(db.Boolean, default=False)
+    ano_letivo = db.Column(db.Integer, default=lambda: datetime.now().year, index=True)
+    ativo = db.Column(db.Boolean, default=True)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    funcionario = db.relationship(
+        "Funcionario",
+        backref=db.backref("lotacoes_pedagogicas", lazy=True, cascade="all, delete-orphan"),
+        foreign_keys=[funcionario_id],
+    )
+    local_trabalho = db.relationship("LocalTrabalho", foreign_keys=[local_trabalho_id])
+    secretaria = db.relationship("Secretaria", foreign_keys=[secretaria_id])
+
+
+class AvaliacaoEscolarCiclo(db.Model):
+    """Ciclo / Prova de Avaliação da Rede Municipal (Diagnóstica, Bimestral, SAEB/SAEPI, IDEB)."""
+    __tablename__ = "avaliacao_escolar_ciclo"
+
+    id = db.Column(db.Integer, primary_key=True)
+    municipio_id = db.Column(db.Integer, db.ForeignKey("municipio.id"), nullable=True, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=False, index=True)
+    ano_letivo = db.Column(db.Integer, nullable=False, default=lambda: datetime.now().year, index=True)
+    nome = db.Column(db.String(160), nullable=False)
+    tipo_avaliacao = db.Column(db.String(40), default="BIMESTRAL")
+    escala_tipo = db.Column(db.String(30), default="NOTA_0_10")  # NOTA_0_10 ou PERCENTUAL_0_100
+    meta_rede = db.Column(db.Float, default=6.0)
+    faixa_atencao = db.Column(db.Float, default=4.5)
+    data_aplicacao = db.Column(db.Date, nullable=True)
+    ativo = db.Column(db.Boolean, default=True)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+    criado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+    secretaria = db.relationship("Secretaria", foreign_keys=[secretaria_id])
+
+
+class IndicadorAvaliacaoEscolaAno(db.Model):
+    """Índice / Nota obtida em um Ciclo de Avaliação para uma Escola × Ano Escolar (1º–9º) × Componente."""
+    __tablename__ = "indicador_avaliacao_escola_ano"
+
+    id = db.Column(db.Integer, primary_key=True)
+    ciclo_id = db.Column(db.Integer, db.ForeignKey("avaliacao_escolar_ciclo.id", ondelete="CASCADE"), nullable=False, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=False, index=True)
+    local_trabalho_id = db.Column(db.Integer, db.ForeignKey("local_trabalho.id", ondelete="CASCADE"), nullable=False, index=True)
+    ano_escolar = db.Column(db.Integer, nullable=False, index=True)  # 1 a 9
+    componente = db.Column(db.String(40), default="GERAL", nullable=False)
+    indice_valor = db.Column(db.Float, nullable=True)
+    pct_proficiente = db.Column(db.Float, nullable=True)
+    pct_abaixo_basico = db.Column(db.Float, nullable=True)
+    alunos_previstos = db.Column(db.Integer, nullable=True)
+    alunos_avaliados = db.Column(db.Integer, nullable=True)
+    observacao_pedagogica = db.Column(db.Text, nullable=True)
+    atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    atualizado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+    ciclo = db.relationship(
+        "AvaliacaoEscolarCiclo",
+        backref=db.backref("indicadores", lazy=True, cascade="all, delete-orphan"),
+        foreign_keys=[ciclo_id],
+    )
+    local_trabalho = db.relationship("LocalTrabalho", foreign_keys=[local_trabalho_id])
 
 
 class Padrinho(db.Model):
@@ -1357,6 +1443,14 @@ def inject_global_data():
         "user_role": security.normalize_role(current_user) if current_user.is_authenticated else "anonymous",
         "user_role_label": security.get_role_label(current_user) if current_user.is_authenticated else "",
         "is_global_scope": security.has_global_scope(current_user) if current_user.is_authenticated else False,
+        "user_pode_indicadores_educacao": (
+            current_user.is_authenticated
+            and security.has_permission(current_user, "view_indicadores_educacao")
+            and (
+                security.has_global_scope(current_user)
+                or educacao_indicadores_service.eh_secretaria_educacao(getattr(current_user, "secretaria", None))
+            )
+        ),
         "ROLE_METADATA": security.ROLE_METADATA,
     }
 
@@ -1801,6 +1895,12 @@ def admin_dashboard():
                 latitude = float(lat) if lat and lat.strip() else None
                 longitude = float(lng) if lng and lng.strip() else None
                 raio_permitido = int(raio) if raio and raio.strip() else 50
+                sec_local_obj = db.session.get(Secretaria, sec_local_id) if sec_local_id else None
+                anos_ofertados_str = None
+                if educacao_indicadores_service.eh_secretaria_educacao(sec_local_obj) or tipo_unidade == "ESCOLA":
+                    anos_ofertados_str = educacao_indicadores_service.serializar_anos_ofertados(
+                        request.form.getlist("anos_ofertados")
+                    )
 
                 novo_local = LocalTrabalho(
                     nome=nome,
@@ -1809,6 +1909,7 @@ def admin_dashboard():
                     latitude=latitude,
                     longitude=longitude,
                     raio_permitido=raio_permitido,
+                    anos_ofertados=anos_ofertados_str,
                     ativa=True,
                 )
                 db.session.add(novo_local)
@@ -2509,9 +2610,19 @@ def editar_local():
         local.longitude = float(lng) if lng and lng.strip() else None
         local.raio_permitido = int(raio) if raio and raio.strip() else 50
 
+        if "anos_ofertados_present" in request.form:
+            sec_loc_edit = db.session.get(Secretaria, local.secretaria_id) if local.secretaria_id else None
+            if educacao_indicadores_service.eh_secretaria_educacao(sec_loc_edit) or tipo_unidade == "ESCOLA":
+                local.anos_ofertados = educacao_indicadores_service.serializar_anos_ofertados(
+                    request.form.getlist("anos_ofertados")
+                )
+            else:
+                local.anos_ofertados = None
+
         db.session.commit()
         registrar_log("EDITOU LOCAL", local.nome, secretaria_id=local.secretaria_id)
         flash("Configurações do local atualizadas!", "success")
+        return redirect(url_for("admin_dashboard", tab="config", sec_cfg=local.secretaria_id or ""))
 
     return redirect(url_for("admin_dashboard", tab="config"))
 
@@ -3231,6 +3342,48 @@ def sistema():
                         "error",
                     )
 
+        def _salvar_lotacoes_pedagogicas_do_form(alvo_func):
+            fn_obj = db.session.get(Funcao, int(alvo_func.funcao_id)) if alvo_func.funcao_id else None
+            eh_prof = educacao_indicadores_service.eh_funcao_professor(fn_obj.nome if fn_obj else "")
+            if not eh_prof:
+                educacao_indicadores_service.sincronizar_lotacoes_professor(
+                    db, ProfessorLotacaoPedagogica, LocalTrabalho, alvo_func, [], ano_letivo=alvo_func.ano_exercicio_atual
+                )
+                return
+
+            payload_raw = (request.form.get("lotacoes_pedagogicas_json") or "").strip()
+            lotacoes_payload = []
+            if payload_raw:
+                try:
+                    parsed = json.loads(payload_raw)
+                    if isinstance(parsed, list):
+                        lotacoes_payload = parsed
+                except Exception:
+                    lotacoes_payload = []
+
+            # Fallback para envio direto via checkboxes do formulário (caso não venha JSON)
+            if not lotacoes_payload:
+                anos_prin = request.form.getlist("prof_anos_principal")
+                if anos_prin and alvo_func.local_trabalho_id:
+                    lotacoes_payload.append(
+                        {
+                            "local_trabalho_id": int(alvo_func.local_trabalho_id),
+                            "anos": anos_prin,
+                            "disciplina": request.form.get("prof_disciplina_principal") or "POLIVALENTE / GERAL",
+                            "turno": request.form.get("prof_turno_principal") or "",
+                            "principal": True,
+                        }
+                    )
+
+            educacao_indicadores_service.sincronizar_lotacoes_professor(
+                db,
+                ProfessorLotacaoPedagogica,
+                LocalTrabalho,
+                alvo_func,
+                lotacoes_payload,
+                ano_letivo=alvo_func.ano_exercicio_atual,
+            )
+
         if func_id:
             funcionario = db.session.get(Funcionario, func_id)
             if not funcionario:
@@ -3267,6 +3420,8 @@ def sistema():
             for key, value in dados_form.items():
                 setattr(funcionario, key, value)
 
+            db.session.flush()
+            _salvar_lotacoes_pedagogicas_do_form(funcionario)
             db.session.commit()
             if not cpf_duplicado:
                 flash("Dados atualizados com sucesso!", "success")
@@ -3274,6 +3429,8 @@ def sistema():
             novo_func = Funcionario(**dados_form)
             novo_func.criado_por = current_user.id
             db.session.add(novo_func)
+            db.session.flush()
+            _salvar_lotacoes_pedagogicas_do_form(novo_func)
             db.session.commit()
             registrar_log("CRIOU FICHA", f"{novo_func.nome} ({lotacao_texto})", secretaria_id=int(sec_id))
             if not cpf_duplicado:
@@ -3324,6 +3481,11 @@ def sistema():
         if s_ass:
             assinaturas_por_secretaria[str(s_ass.id)] = obter_assinatura_oficial_secretaria(s_ass.id)
 
+    mapa_lotacoes_prof = educacao_indicadores_service.obter_mapa_lotacoes_professores(
+        ProfessorLotacaoPedagogica,
+        [f.id for f in lista_funcionarios],
+    )
+
     return render_template(
         "sistema.html",
         nome_usuario=current_user.username,
@@ -3342,6 +3504,9 @@ def sistema():
         mapa_ged_counts=mapa_ged_counts,
         ano_atual_form=datetime.now().year,
         assinaturas_por_secretaria=assinaturas_por_secretaria,
+        mapa_lotacoes_prof=mapa_lotacoes_prof,
+        disciplinas_padrao=educacao_indicadores_service.DISCIPLINAS_PADRAO,
+        turnos_padrao=educacao_indicadores_service.TURNOS_PADRAO,
     )
 
 
@@ -3525,6 +3690,9 @@ def atualizar_schema():
                     ("secretaria_id", "INTEGER"),
                     ("compartilhada", "BOOLEAN DEFAULT FALSE"),
                 ],
+                "local_trabalho": [
+                    ("anos_ofertados", "VARCHAR(100)"),
+                ],
                 "contrato_gerado": [
                     ("modelo_snapshot_json", "TEXT"),
                 ],
@@ -3559,6 +3727,9 @@ def atualizar_schema():
                 "CREATE INDEX IF NOT EXISTS idx_local_trabalho_sec ON local_trabalho (secretaria_id)",
                 "CREATE INDEX IF NOT EXISTS idx_funcao_sec ON funcao (secretaria_id)",
                 "CREATE INDEX IF NOT EXISTS idx_log_auditoria_sec ON log_auditoria (secretaria_id)",
+                "CREATE INDEX IF NOT EXISTS idx_prof_lotacao_func ON professor_lotacao_pedagogica (funcionario_id)",
+                "CREATE INDEX IF NOT EXISTS idx_prof_lotacao_esc_ano ON professor_lotacao_pedagogica (local_trabalho_id, ano_escolar)",
+                "CREATE INDEX IF NOT EXISTS idx_ind_aval_ciclo_esc_ano ON indicador_avaliacao_escola_ano (ciclo_id, local_trabalho_id, ano_escolar)",
             ]:
                 try:
                     conn.execute(text(sql_idx))
@@ -5368,10 +5539,29 @@ def ponto_portal():
     # 2. Busca todos os locais para alimentar o seletor manual (caso o admin queira mudar)
     locais = LocalTrabalho.query.order_by(LocalTrabalho.nome).all()
     
-    # 3. Lógica de filtragem de servidores
+    # 3. Lógica de filtragem de servidores (inclui professores com vínculo multi-escola nesta unidade)
     if local_id:
-        # Se um local foi identificado pelo QR Code, mostra apenas os servidores daquela unidade
-        servidores = Funcionario.query.filter_by(local_trabalho_id=local_id).order_by(Funcionario.nome).all()
+        try:
+            local_id_int = int(local_id)
+        except Exception:
+            local_id_int = None
+        if local_id_int:
+            prof_ids_extra = [
+                r[0]
+                for r in db.session.query(ProfessorLotacaoPedagogica.funcionario_id)
+                .filter_by(local_trabalho_id=local_id_int, ativo=True)
+                .distinct()
+                .all()
+            ]
+            servidores = (
+                Funcionario.query.filter(
+                    (Funcionario.local_trabalho_id == local_id_int) | (Funcionario.id.in_(prof_ids_extra))
+                )
+                .order_by(Funcionario.nome)
+                .all()
+            )
+        else:
+            servidores = Funcionario.query.filter_by(local_trabalho_id=local_id).order_by(Funcionario.nome).all()
         
         # Opcional: Verificar se o local_id existe para evitar erros de banco
         local_atual = db.session.get(LocalTrabalho, local_id)
@@ -7337,11 +7527,19 @@ def ficha_profissional_a4(func_id):
     # URL pública de validação para o QR Code
     validar_url = url_for("validar_documento", codigo=f.token_validacao, _external=True)
 
+    lotacoes_prof_f = (
+        ProfessorLotacaoPedagogica.query.filter_by(funcionario_id=f.id, ativo=True)
+        .order_by(ProfessorLotacaoPedagogica.principal.desc(), ProfessorLotacaoPedagogica.ano_escolar.asc())
+        .all()
+    )
+    lotacao_pedagogica = educacao_indicadores_service.agrupar_lotacoes_professor(lotacoes_prof_f) if lotacoes_prof_f else None
+
     return render_template(
         "ficha_profissional_a4.html",
         f=f,
         rep=rep,
         assinatura_gestor=obter_assinatura_oficial_secretaria(f.secretaria_id),
+        lotacao_pedagogica=lotacao_pedagogica,
         ged_checklist=ged_checklist,
         documentos=docs,
         exercicios=exercicios,
@@ -11646,6 +11844,7 @@ def api_secretaria_estrutura(sec_id):
             "sigla": sec.sigla or "",
             "cnpj": sec.cnpj or (mun.cnpj if mun else ""),
             "endereco": sec.endereco or (mun.endereco if mun else ""),
+            "eh_educacao": educacao_indicadores_service.eh_secretaria_educacao(sec),
         },
         "funcoes": [
             {
@@ -11670,6 +11869,8 @@ def api_secretaria_estrutura(sec_id):
                 "latitude": l.latitude,
                 "longitude": l.longitude,
                 "raio_permitido": l.raio_permitido or 50,
+                "anos_ofertados": l.anos_ofertados_lista,
+                "anos_ofertados_resumo": l.anos_ofertados_resumo,
             }
             for l in locais_list
         ],
@@ -11930,6 +12131,392 @@ def admin_previa_modelo_contrato_secretaria(sec_id):
         "modelo_render": modelo_render,
     }
     return render_template("contrato_documento.html", contrato=contrato_previa)
+
+
+# ==============================================================================
+# MÓDULO: INDICADORES EDUCACIONAIS & DESEMPENHO ESCOLAR (ESCOLA × 1º–9º × PROF)
+# ==============================================================================
+
+
+def _resolver_secretaria_educacao_acesso(sec_id_param=None):
+    """Retorna a Secretaria de Educação autorizada para o usuário logado, ou None se acesso negado."""
+    if security.has_global_scope(current_user):
+        if sec_id_param:
+            sec = db.session.get(Secretaria, int(sec_id_param))
+            if sec:
+                return sec
+        todas = Secretaria.query.order_by(Secretaria.id.asc()).all()
+        for s in todas:
+            if educacao_indicadores_service.eh_secretaria_educacao(s):
+                return s
+        return todas[0] if todas else None
+
+    sec_user = getattr(current_user, "secretaria", None)
+    if sec_user and educacao_indicadores_service.eh_secretaria_educacao(sec_user):
+        return sec_user
+    return None
+
+
+def _carregar_pacote_indicadores_educacao(sec_obj, ciclo_id_param=None, componente_param="GERAL"):
+    escolas = (
+        LocalTrabalho.query.filter_by(secretaria_id=sec_obj.id)
+        .filter((LocalTrabalho.ativa == True) | (LocalTrabalho.ativa.is_(None)))
+        .order_by(LocalTrabalho.nome.asc())
+        .all()
+    )
+    ciclos = (
+        AvaliacaoEscolarCiclo.query.filter_by(secretaria_id=sec_obj.id, ativo=True)
+        .order_by(AvaliacaoEscolarCiclo.ano_letivo.desc(), AvaliacaoEscolarCiclo.data_aplicacao.desc(), AvaliacaoEscolarCiclo.id.desc())
+        .all()
+    )
+    ciclo_atual = None
+    if ciclo_id_param:
+        ciclo_atual = next((c for c in ciclos if c.id == int(ciclo_id_param)), None)
+    if not ciclo_atual and ciclos:
+        ciclo_atual = ciclos[0]
+
+    indicadores_ciclo = (
+        IndicadorAvaliacaoEscolaAno.query.filter_by(secretaria_id=sec_obj.id, ciclo_id=ciclo_atual.id).all()
+        if ciclo_atual
+        else []
+    )
+    indicadores_todos = IndicadorAvaliacaoEscolaAno.query.filter_by(secretaria_id=sec_obj.id).all()
+
+    ano_letivo_ref = ciclo_atual.ano_letivo if ciclo_atual else datetime.now().year
+    lotacoes = (
+        ProfessorLotacaoPedagogica.query.filter_by(secretaria_id=sec_obj.id, ativo=True, ano_letivo=ano_letivo_ref).all()
+    )
+    if not lotacoes:
+        lotacoes = ProfessorLotacaoPedagogica.query.filter_by(secretaria_id=sec_obj.id, ativo=True).all()
+
+    dados = educacao_indicadores_service.construir_dashboard_indicadores(
+        escolas=escolas,
+        ciclos=ciclos,
+        ciclo_atual=ciclo_atual,
+        indicadores_ciclo=indicadores_ciclo,
+        indicadores_todos_ciclos=indicadores_todos,
+        lotacoes_pedagogicas=lotacoes,
+        componente_filtro=componente_param or "GERAL",
+    )
+    return escolas, ciclos, ciclo_atual, dados
+
+
+@app.route("/educacao/indicadores", methods=["GET"])
+@login_required
+@security.require_permission("view_indicadores_educacao")
+def painel_indicadores_educacao():
+    sec_id_param = request.args.get("secretaria_id", type=int)
+    sec_obj = _resolver_secretaria_educacao_acesso(sec_id_param)
+    if not sec_obj:
+        registrar_violacao_acesso("Tentou acessar Indicadores Educacionais sem vínculo à Secretaria de Educação")
+        flash("Módulo restrito à Secretaria de Educação, Prefeito e Master TI.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    ciclo_id = request.args.get("ciclo_id", type=int)
+    componente = (request.args.get("componente") or "GERAL").strip().upper()
+    escolas, ciclos, ciclo_atual, dados = _carregar_pacote_indicadores_educacao(sec_obj, ciclo_id, componente)
+
+    return render_template(
+        "educacao_indicadores.html",
+        secretaria=sec_obj,
+        escolas=escolas,
+        ciclos=ciclos,
+        ciclo_atual=ciclo_atual,
+        dados=dados,
+        tipos_avaliacao=educacao_indicadores_service.TIPOS_AVALIACAO,
+        componentes_avaliacao=educacao_indicadores_service.COMPONENTES_AVALIACAO,
+        anos_escolares=educacao_indicadores_service.ANOS_ESCOLARES,
+        ano_atual=datetime.now().year,
+    )
+
+
+@app.route("/educacao/indicadores/ciclo/salvar", methods=["POST"])
+@login_required
+@security.require_permission("manage_indicadores_educacao")
+def salvar_ciclo_avaliacao_educacao():
+    sec_id_param = request.form.get("secretaria_id", type=int)
+    sec_obj = _resolver_secretaria_educacao_acesso(sec_id_param)
+    if not sec_obj:
+        abort(403)
+
+    nome = (request.form.get("nome") or "").strip()
+    if not nome:
+        flash("Informe o nome do ciclo de avaliação (ex.: 1ª Avaliação Diagnóstica 2026).", "error")
+        return redirect(url_for("painel_indicadores_educacao", secretaria_id=sec_obj.id))
+
+    ciclo_id = request.form.get("ciclo_id", type=int)
+    escala = (request.form.get("escala_tipo") or "NOTA_0_10").strip().upper()
+    if escala not in ("NOTA_0_10", "PERCENTUAL_0_100"):
+        escala = "NOTA_0_10"
+
+    def _pf(val, default):
+        try:
+            return float(str(val).replace(",", "."))
+        except Exception:
+            return default
+
+    meta_def = 70.0 if escala == "PERCENTUAL_0_100" else 6.0
+    aten_def = 50.0 if escala == "PERCENTUAL_0_100" else 4.5
+
+    if ciclo_id:
+        ciclo = AvaliacaoEscolarCiclo.query.filter_by(id=ciclo_id, secretaria_id=sec_obj.id).first()
+        if not ciclo:
+            flash("Ciclo de avaliação não encontrado.", "error")
+            return redirect(url_for("painel_indicadores_educacao", secretaria_id=sec_obj.id))
+    else:
+        ciclo = AvaliacaoEscolarCiclo(
+            municipio_id=sec_obj.municipio_id,
+            secretaria_id=sec_obj.id,
+            criado_por_id=current_user.id,
+            ativo=True,
+        )
+        db.session.add(ciclo)
+
+    ciclo.nome = nome[:160]
+    ciclo.ano_letivo = request.form.get("ano_letivo", type=int) or datetime.now().year
+    ciclo.tipo_avaliacao = (request.form.get("tipo_avaliacao") or "BIMESTRAL").strip().upper()[:40]
+    ciclo.escala_tipo = escala
+    ciclo.meta_rede = _pf(request.form.get("meta_rede"), meta_def)
+    ciclo.faixa_atencao = _pf(request.form.get("faixa_atencao"), aten_def)
+    ciclo.data_aplicacao = parse_date(request.form.get("data_aplicacao")) or date.today()
+
+    db.session.commit()
+    registrar_log("SALVOU_CICLO_AVALIACAO", f"{ciclo.nome} ({ciclo.ano_letivo})", secretaria_id=sec_obj.id)
+    flash(f'Ciclo "{ciclo.nome}" salvo com sucesso! Agora você já pode lançar os índices por escola.', "success")
+    return redirect(url_for("painel_indicadores_educacao", secretaria_id=sec_obj.id, ciclo_id=ciclo.id))
+
+
+@app.route("/educacao/indicadores/ciclo/<int:ciclo_id>/excluir", methods=["POST"])
+@login_required
+@security.require_permission("delete_permanently")
+def excluir_ciclo_avaliacao_educacao(ciclo_id):
+    ciclo = AvaliacaoEscolarCiclo.query.get_or_404(ciclo_id)
+    nome = ciclo.nome
+    sec_id = ciclo.secretaria_id
+    db.session.delete(ciclo)
+    db.session.commit()
+    registrar_log("EXCLUIU_CICLO_AVALIACAO", nome, nivel="WARN", secretaria_id=sec_id)
+    flash(f'Ciclo "{nome}" excluído permanentemente.', "success")
+    return redirect(url_for("painel_indicadores_educacao", secretaria_id=sec_id))
+
+
+@app.route("/api/educacao/indicadores/grade", methods=["GET"])
+@login_required
+@security.require_permission("view_indicadores_educacao", api=True)
+def api_grade_lancamento_educacao():
+    sec_obj = _resolver_secretaria_educacao_acesso(request.args.get("secretaria_id", type=int))
+    if not sec_obj:
+        return jsonify({"success": False, "message": "Acesso negado."}), 403
+
+    ciclo_id = request.args.get("ciclo_id", type=int)
+    escola_id = request.args.get("local_trabalho_id", type=int)
+    componente = (request.args.get("componente") or "GERAL").strip().upper()
+
+    ciclo = AvaliacaoEscolarCiclo.query.filter_by(id=ciclo_id, secretaria_id=sec_obj.id).first()
+    escola = LocalTrabalho.query.filter_by(id=escola_id, secretaria_id=sec_obj.id).first()
+    if not ciclo or not escola:
+        return jsonify({"success": False, "message": "Selecione um ciclo e uma escola válidos."}), 404
+
+    anos_escola = escola.anos_ofertados_lista or educacao_indicadores_service.ANOS_ESCOLARES
+    existentes = {
+        int(i.ano_escolar): i
+        for i in IndicadorAvaliacaoEscolaAno.query.filter_by(
+            ciclo_id=ciclo.id,
+            local_trabalho_id=escola.id,
+            componente=componente,
+        ).all()
+    }
+    lotacoes = ProfessorLotacaoPedagogica.query.filter_by(
+        secretaria_id=sec_obj.id,
+        local_trabalho_id=escola.id,
+        ativo=True,
+    ).all()
+    profs_por_ano = {}
+    for lot in lotacoes:
+        if lot.funcionario and lot.funcionario.ativo is not False:
+            profs_por_ano.setdefault(int(lot.ano_escolar), []).append(
+                f"{lot.funcionario.nome} ({lot.disciplina or 'Geral'})"
+            )
+
+    linhas = []
+    for ano in anos_escola:
+        ex = existentes.get(ano)
+        linhas.append(
+            {
+                "ano_escolar": ano,
+                "ano_label": f"{ano}º Ano",
+                "professores": sorted(set(profs_por_ano.get(ano, []))),
+                "indice_valor": ex.indice_valor if ex else None,
+                "pct_proficiente": ex.pct_proficiente if ex else None,
+                "pct_abaixo_basico": ex.pct_abaixo_basico if ex else None,
+                "alunos_previstos": ex.alunos_previstos if ex else None,
+                "alunos_avaliados": ex.alunos_avaliados if ex else None,
+                "observacao_pedagogica": (ex.observacao_pedagogica or "") if ex else "",
+            }
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "escola_nome": escola.nome,
+            "anos_configurados": bool(escola.anos_ofertados_lista),
+            "escala_tipo": ciclo.escala_tipo,
+            "linhas": linhas,
+        }
+    )
+
+
+@app.route("/educacao/indicadores/lancar", methods=["POST"])
+@login_required
+@security.require_permission("manage_indicadores_educacao")
+def lancar_indicadores_educacao():
+    sec_obj = _resolver_secretaria_educacao_acesso(request.form.get("secretaria_id", type=int))
+    if not sec_obj:
+        abort(403)
+
+    ciclo_id = request.form.get("ciclo_id", type=int)
+    escola_id = request.form.get("local_trabalho_id", type=int)
+    componente = (request.form.get("componente") or "GERAL").strip().upper()[:40]
+
+    ciclo = AvaliacaoEscolarCiclo.query.filter_by(id=ciclo_id, secretaria_id=sec_obj.id).first()
+    escola = LocalTrabalho.query.filter_by(id=escola_id, secretaria_id=sec_obj.id).first()
+    if not ciclo or not escola:
+        flash("Ciclo ou escola inválidos para lançamento.", "error")
+        return redirect(url_for("painel_indicadores_educacao", secretaria_id=sec_obj.id))
+
+    max_val = 100.0 if ciclo.escala_tipo == "PERCENTUAL_0_100" else 10.0
+
+    def _parse_num_opt(raw, maximo=None):
+        if raw is None or str(raw).strip() == "":
+            return None
+        try:
+            v = float(str(raw).replace(",", "."))
+            if v < 0:
+                v = 0.0
+            if maximo is not None and v > maximo:
+                v = maximo
+            return round(v, 2)
+        except Exception:
+            return None
+
+    def _parse_int_opt(raw):
+        if raw is None or str(raw).strip() == "":
+            return None
+        try:
+            return max(0, int(str(raw).strip()))
+        except Exception:
+            return None
+
+    anos_enviados = request.form.getlist("ano_escolar[]")
+    salvos = 0
+    for ano_raw in anos_enviados:
+        try:
+            ano = int(ano_raw)
+            if not (1 <= ano <= 9):
+                continue
+        except Exception:
+            continue
+
+        val = _parse_num_opt(request.form.get(f"indice_{ano}"), maximo=max_val)
+        pct_prof = _parse_num_opt(request.form.get(f"pct_prof_{ano}"), maximo=100.0)
+        pct_ab = _parse_num_opt(request.form.get(f"pct_ab_{ano}"), maximo=100.0)
+        al_prev = _parse_int_opt(request.form.get(f"al_prev_{ano}"))
+        al_av = _parse_int_opt(request.form.get(f"al_av_{ano}"))
+        obs = (request.form.get(f"obs_{ano}") or "").strip()[:1000] or None
+
+        reg = IndicadorAvaliacaoEscolaAno.query.filter_by(
+            ciclo_id=ciclo.id,
+            local_trabalho_id=escola.id,
+            ano_escolar=ano,
+            componente=componente,
+        ).first()
+
+        if val is None and pct_prof is None and pct_ab is None and not obs:
+            if reg:
+                db.session.delete(reg)
+            continue
+
+        if not reg:
+            reg = IndicadorAvaliacaoEscolaAno(
+                ciclo_id=ciclo.id,
+                secretaria_id=sec_obj.id,
+                local_trabalho_id=escola.id,
+                ano_escolar=ano,
+                componente=componente,
+            )
+            db.session.add(reg)
+
+        reg.indice_valor = val
+        reg.pct_proficiente = pct_prof
+        reg.pct_abaixo_basico = pct_ab
+        reg.alunos_previstos = al_prev
+        reg.alunos_avaliados = al_av
+        reg.observacao_pedagogica = obs
+        reg.atualizado_por_id = current_user.id
+        salvos += 1
+
+    db.session.commit()
+    registrar_log(
+        "LANCOU_INDICADORES_ESCOLA",
+        f"{escola.nome} • {ciclo.nome} ({componente}) — {salvos} ano(s)",
+        secretaria_id=sec_obj.id,
+    )
+    flash(f'Índices de "{escola.nome}" ({salvos} ano(s)) salvos com sucesso!', "success")
+    return redirect(
+        url_for(
+            "painel_indicadores_educacao",
+            secretaria_id=sec_obj.id,
+            ciclo_id=ciclo.id,
+            componente=componente,
+        )
+    )
+
+
+@app.route("/educacao/indicadores/pdf", methods=["GET"])
+@login_required
+@security.require_permission("view_indicadores_educacao")
+def relatorio_indicadores_educacao_pdf():
+    sec_obj = _resolver_secretaria_educacao_acesso(request.args.get("secretaria_id", type=int))
+    if not sec_obj:
+        abort(403)
+    ciclo_id = request.args.get("ciclo_id", type=int)
+    componente = (request.args.get("componente") or "GERAL").strip().upper()
+    escolas, ciclos, ciclo_atual, dados = _carregar_pacote_indicadores_educacao(sec_obj, ciclo_id, componente)
+
+    fuso_br = pytz.timezone("America/Sao_Paulo")
+    emitido_em = datetime.now(fuso_br).strftime("%d/%m/%Y às %H:%M")
+
+    return render_template(
+        "educacao_indicadores_pdf.html",
+        secretaria=sec_obj,
+        ciclo_atual=ciclo_atual,
+        dados=dados,
+        anos_escolares=educacao_indicadores_service.ANOS_ESCOLARES,
+        emitido_em=emitido_em,
+        emitido_por=current_user.nome_completo or current_user.username,
+        assinatura_gestor=obter_assinatura_oficial_secretaria(sec_obj.id),
+    )
+
+
+@app.route("/educacao/indicadores/excel", methods=["GET"])
+@login_required
+@security.require_permission("view_indicadores_educacao")
+def exportar_indicadores_educacao_excel():
+    sec_obj = _resolver_secretaria_educacao_acesso(request.args.get("secretaria_id", type=int))
+    if not sec_obj:
+        abort(403)
+    ciclo_id = request.args.get("ciclo_id", type=int)
+    componente = (request.args.get("componente") or "GERAL").strip().upper()
+    _, _, ciclo_atual, dados = _carregar_pacote_indicadores_educacao(sec_obj, ciclo_id, componente)
+
+    ciclo_nome = ciclo_atual.nome if ciclo_atual else "Sem Ciclo"
+    xlsx_bytes = educacao_indicadores_service.gerar_excel_indicadores_bytes(dados, ciclo_nome, sec_obj.nome)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(
+        xlsx_bytes,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment;filename=indicadores_educacao_{stamp}.xlsx"},
+    )
 
 
 # === APENAS UM BLOCO DE EXECUÇÃO NO FINAL DO ARQUIVO ===

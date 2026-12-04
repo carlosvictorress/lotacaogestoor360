@@ -127,6 +127,9 @@ PERMISSIONS: Dict[str, set] = {
     "manage_ged": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "validate_ged": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_virada_exercicio": {"super_admin", "prefeito", "secretario"},
+    # Indicadores Educacionais & Lotação Pedagógica (Secretaria de Educação + Prefeito + Super Admin)
+    "view_indicadores_educacao": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
+    "manage_indicadores_educacao": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     # Módulo Estratégico Eleitoral (Restrito: Super Admin, Prefeito, Secretário e Coord. Estratégica)
     "view_eleitoral": {"super_admin", "prefeito", "secretario", "estrategia_eleitoral"},
     "manage_eleitoral": {"super_admin", "prefeito", "secretario", "estrategia_eleitoral"},

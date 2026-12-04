@@ -223,6 +223,14 @@
                             <td><span class="pdf-label">DATA PORTARIA</span><span class="pdf-value">{{ f.data_portaria.strftime('%d/%m/%Y') if f.data_portaria else '---' }}</span></td>
                             <td><span class="pdf-label">EXERCÍCIO VIGENTE</span><span class="pdf-value">{{ f.ano_exercicio_atual or 2026 }}</span></td>
                         </tr>
+                        {% if lotacao_pedagogica and lotacao_pedagogica.escolas %}
+                        <tr>
+                            <td colspan="4">
+                                <span class="pdf-label">ATUAÇÃO PEDAGÓGICA (ESCOLAS & ANOS ESCOLARES — 1º AO 9º ANO)</span>
+                                <span class="pdf-value">{{ lotacao_pedagogica.resumo_completo }}</span>
+                            </td>
+                        </tr>
+                        {% endif %}
                     </table>
                 </div>
 

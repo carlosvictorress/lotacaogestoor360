@@ -345,6 +345,17 @@
                 </a>
                 {% endif %}
 
+                {% if user_pode_indicadores_educacao %}
+                <a href="{{ url_for('painel_indicadores_educacao') }}"
+                    class="sidebar-nav-item w-full flex items-center justify-between px-3 py-2 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50">
+                    <div class="flex items-center gap-2.5">
+                        <i class="ph-fill ph-chart-bar text-base text-emerald-600"></i>
+                        <span>Indicadores Educacionais</span>
+                    </div>
+                    <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#0B3D2E] text-[#FACC15]">NOVO</span>
+                </a>
+                {% endif %}
+
                 <a href="{{ url_for('apoio_pedagogico') }}"
                     class="sidebar-nav-item w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-gray-700 rounded-lg hover:bg-gray-100 transition-colors dark:text-gray-200 dark:hover:bg-gray-700">
                     <div class="flex items-center gap-2.5">
@@ -1432,7 +1443,7 @@
                                     </div>
                                     <div>
                                         <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tipo de Unidade</label>
-                                        <select name="tipo_unidade" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl text-xs">
+                                        <select name="tipo_unidade" id="cfgLocalTipoUnidade" class="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-800 p-2 rounded-xl text-xs">
                                             <option value="UNIDADE">Unidade / Setor</option>
                                             <option value="ESCOLA">Escola</option>
                                             <option value="UBS">UBS / Posto Saúde</option>
@@ -1440,6 +1451,28 @@
                                             <option value="CRAS">CRAS / CREAS</option>
                                             <option value="SEDE">Sede Secretaria</option>
                                         </select>
+                                    </div>
+                                    <!-- ANOS ESCOLARES OFERTADOS (SOMENTE SECRETARIA DE EDUCAÇÃO) -->
+                                    <div id="boxAnosOfertadosNovoLocal" class="hidden bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-[10.5px] font-extrabold uppercase text-[#0B3D2E] dark:text-emerald-300 flex items-center gap-1">
+                                                <i class="ph-bold ph-graduation-cap"></i> Anos Ofertados (1º ao 9º)
+                                            </span>
+                                            <div class="flex gap-1">
+                                                <button type="button" onclick="marcarAnosLocal('novo', [1,2,3,4,5])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-100">1º–5º</button>
+                                                <button type="button" onclick="marcarAnosLocal('novo', [6,7,8,9])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-100">6º–9º</button>
+                                                <button type="button" onclick="marcarAnosLocal('novo', [1,2,3,4,5,6,7,8,9])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-100">Todos</button>
+                                                <button type="button" onclick="marcarAnosLocal('novo', [])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-500 hover:bg-gray-100">Limpar</button>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-3 gap-1.5">
+                                            {% for ano_n in range(1, 10) %}
+                                            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-emerald-200/80 dark:border-gray-600 text-[11px] font-bold text-gray-700 dark:text-gray-200 cursor-pointer hover:border-emerald-500">
+                                                <input type="checkbox" name="anos_ofertados" value="{{ ano_n }}" class="chk-ano-local-novo rounded text-emerald-700 focus:ring-emerald-600">
+                                                <span>{{ ano_n }}º Ano</span>
+                                            </label>
+                                            {% endfor %}
+                                        </div>
                                     </div>
                                     <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl p-3 space-y-2.5">
                                         <div class="flex items-center justify-between">
@@ -2117,6 +2150,28 @@
                     <input type="number" name="raio_permitido" id="edit_local_raio"
                         class="w-full border border-gray-200 p-2.5 rounded-xl text-sm font-bold dark:bg-gray-700 dark:text-white">
                 </div>
+                <input type="hidden" name="anos_ofertados_present" value="1">
+                <div id="boxAnosOfertadosEditLocal" class="hidden bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-extrabold uppercase text-[#0B3D2E] dark:text-emerald-300 flex items-center gap-1">
+                            <i class="ph-bold ph-graduation-cap"></i> Anos Ofertados pela Escola (1º ao 9º)
+                        </span>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="marcarAnosLocal('edit', [1,2,3,4,5])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">1º–5º</button>
+                            <button type="button" onclick="marcarAnosLocal('edit', [6,7,8,9])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">6º–9º</button>
+                            <button type="button" onclick="marcarAnosLocal('edit', [1,2,3,4,5,6,7,8,9])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800">Todos</button>
+                            <button type="button" onclick="marcarAnosLocal('edit', [])" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-500">Limpar</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        {% for ano_n in range(1, 10) %}
+                        <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-emerald-200/80 dark:border-gray-600 text-[11px] font-bold text-gray-700 dark:text-gray-200 cursor-pointer">
+                            <input type="checkbox" name="anos_ofertados" value="{{ ano_n }}" class="chk-ano-local-edit rounded text-emerald-700 focus:ring-emerald-600">
+                            <span>{{ ano_n }}º Ano</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
                 <button type="submit"
                     class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 shadow-lg transition">Salvar
                     Alterações</button>
@@ -2533,7 +2588,14 @@ function abrirModalAuditoria(btn) {
             }
         }
 
-        function abrirModalEditarLocal(id, nome, lat, lng, raio, secId, tipoUnidade) {
+        function marcarAnosLocal(prefixo, lista) {
+            const set = new Set((lista || []).map(Number));
+            document.querySelectorAll('.chk-ano-local-' + prefixo).forEach(chk => {
+                chk.checked = set.has(Number(chk.value));
+            });
+        }
+
+        function abrirModalEditarLocal(id, nome, lat, lng, raio, secId, tipoUnidade, anosOfertados, ehEducacao) {
             document.getElementById('edit_local_id').value = id;
             document.getElementById('edit_local_nome').value = nome;
             document.getElementById('edit_local_lat').value = lat;
@@ -2544,6 +2606,12 @@ function abrirModalAuditoria(btn) {
             }
             if (document.getElementById('edit_local_tipo') && tipoUnidade) {
                 document.getElementById('edit_local_tipo').value = tipoUnidade;
+            }
+            const boxAnosEdit = document.getElementById('boxAnosOfertadosEditLocal');
+            if (boxAnosEdit) {
+                const mostrarAnos = Boolean(ehEducacao) || String(tipoUnidade || '').toUpperCase() === 'ESCOLA';
+                boxAnosEdit.classList.toggle('hidden', !mostrarAnos);
+                marcarAnosLocal('edit', Array.isArray(anosOfertados) ? anosOfertados : []);
             }
             document.getElementById('modalEditarLocal').classList.remove('hidden');
         }

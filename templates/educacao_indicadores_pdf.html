@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Relatório Executivo de Indicadores Educacionais — {{ secretaria.nome }}</title>
+    <style>
+        @page { size: A4 landscape; margin: 12mm; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; }
+        .no-print { background: #0B3D2E; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; }
+        .header { display: flex; align-items: center; justify-content: center; gap: 14px; border-bottom: 2px solid #0B3D2E; padding-bottom: 8px; margin-bottom: 12px; }
+        .header img { height: 48px; }
+        .header h1 { margin: 0; font-size: 12.5pt; color: #0B3D2E; text-transform: uppercase; }
+        .header h2 { margin: 2px 0 0 0; font-size: 10pt; color: #334155; text-transform: uppercase; }
+        .banner { background: #0B3D2E; color: #fff; padding: 6px 12px; border-radius: 4px; display: flex; justify-content: space-between; font-size: 8.5pt; font-weight: 700; margin-bottom: 12px; }
+        .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f8fafc; }
+        .kpi-lbl { font-size: 7pt; font-weight: 700; color: #64748b; text-transform: uppercase; }
+        .kpi-val { font-size: 13pt; font-weight: 800; color: #0B3D2E; margin-top: 2px; }
+        .kpi-sub { font-size: 7.2pt; color: #475569; margin-top: 2px; }
+        h3 { font-size: 9.5pt; color: #0B3D2E; text-transform: uppercase; border-left: 3px solid #FACC15; padding-left: 8px; margin: 14px 0 6px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 7.8pt; margin-bottom: 10px; }
+        th, td { border: 1px solid #cbd5e1; padding: 4px 5px; }
+        th { background: #0B3D2E; color: #fff; text-transform: uppercase; font-size: 7pt; }
+        .ctr { text-align: center; }
+        .bg-meta { background: #dcfce7; color: #14532d; font-weight: 800; }
+        .bg-atencao { background: #fef9c3; color: #854d0e; font-weight: 800; }
+        .bg-critico { background: #fee2e2; color: #991b1b; font-weight: 800; }
+        .footer { margin-top: 16px; border-top: 1px solid #cbd5e1; padding-top: 6px; font-size: 7.2pt; color: #64748b; display: flex; justify-content: space-between; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <strong>Relatório Executivo Pedagógico — {{ secretaria.nome }}</strong>
+        <button onclick="window.print()" style="background:#FACC15;color:#0B3D2E;border:none;padding:6px 14px;border-radius:6px;font-weight:800;cursor:pointer;">🖨️ Imprimir / Salvar PDF</button>
+    </div>
+
+    <div style="padding: 14px;">
+        <div class="header">
+            <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Brasão" onerror="this.style.display='none'">
+            <div style="text-align: center;">
+                <h1>Prefeitura Municipal — {{ secretaria.nome }}</h1>
+                <h2>Relatório Executivo de Indicadores Educacionais e Desempenho Escolar (1º ao 9º Ano)</h2>
+            </div>
+        </div>
+
+        <div class="banner">
+            <span>CICLO: {{ ciclo_atual.nome if ciclo_atual else 'N/D' }} • COMPONENTE: {{ dados.componente_label }}</span>
+            <span>META DA REDE: ≥ {{ dados.meta_rede_fmt }}</span>
+        </div>
+
+        <div class="kpis">
+            <div class="kpi">
+                <div class="kpi-lbl">Média Geral da Rede</div>
+                <div class="kpi-val">{{ dados.kpis.media_rede_fmt }}</div>
+                <div class="kpi-sub">{{ dados.kpis.turmas_avaliadas }} turma(s) avaliada(s)</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Maior Índice</div>
+                <div class="kpi-val">{{ dados.kpis.maior_celula.valor_fmt if dados.kpis.maior_celula else '—' }}</div>
+                <div class="kpi-sub">{{ (dados.kpis.maior_celula.ano_label ~ ' • ' ~ dados.kpis.maior_celula.escola_nome) if dados.kpis.maior_celula else '—' }}</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Menor Índice (Prioridade)</div>
+                <div class="kpi-val" style="color:#991b1b;">{{ dados.kpis.menor_celula.valor_fmt if dados.kpis.menor_celula else '—' }}</div>
+                <div class="kpi-sub">{{ (dados.kpis.menor_celula.ano_label ~ ' • ' ~ dados.kpis.menor_celula.escola_nome) if dados.kpis.menor_celula else '—' }}</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Ano com Maior Dificuldade</div>
+                <div class="kpi-val" style="color:#b45309;">{{ dados.kpis.ano_mais_dificuldade.label if dados.kpis.ano_mais_dificuldade else '—' }}</div>
+                <div class="kpi-sub">Média {{ dados.kpis.ano_mais_dificuldade.media_fmt if dados.kpis.ano_mais_dificuldade else '—' }} • Cobertura: {{ dados.kpis.cobertura_docente_pct }}%</div>
+            </div>
+        </div>
+
+        <h3>1. Mapa de Calor — Escolas × 1º ao 9º Ano</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align:left;">Escola</th>
+                    {% for ano in anos_escolares %}<th class="ctr">{{ ano }}º</th>{% endfor %}
+                    <th class="ctr">Média</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for linha in dados.heatmap_linhas %}
+                <tr>
+                    <td><strong>{{ linha.escola_nome }}</strong></td>
+                    {% for ano in anos_escolares %}
+                    {% set cel = linha.celulas[ano] %}
+                    <td class="ctr {{ 'bg-meta' if cel.status == 'META' else ('bg-atencao' if cel.status == 'ATENCAO' else ('bg-critico' if cel.status == 'CRITICO' else '')) }}">
+                        {{ cel.valor_fmt if cel.status != 'NAO_OFERTADO' else '—' }}
+                    </td>
+                    {% endfor %}
+                    <td class="ctr {{ 'bg-meta' if linha.status == 'META' else ('bg-atencao' if linha.status == 'ATENCAO' else ('bg-critico' if linha.status == 'CRITICO' else '')) }}">
+                        {{ linha.media_fmt }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if dados.turmas_criticas %}
+        <h3>2. Turmas Prioritárias para Intervenção Pedagógica (com Professores Vinculados)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align:left;">Escola</th>
+                    <th class="ctr">Ano</th>
+                    <th class="ctr">Índice</th>
+                    <th style="text-align:left;">Professores Responsáveis</th>
+                    <th style="text-align:left;">Observação / Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tc in dados.turmas_criticas %}
+                <tr>
+                    <td><strong>{{ tc.escola_nome }}</strong></td>
+                    <td class="ctr">{{ tc.ano_label }}</td>
+                    <td class="ctr {{ 'bg-critico' if tc.status == 'CRITICO' else 'bg-atencao' }}">{{ tc.valor_fmt }}</td>
+                    <td>
+                        {% if tc.professores %}
+                        {% for p in tc.professores %}{{ p.nome }} ({{ p.disciplina }}){% if not loop.last %}; {% endif %}{% endfor %}
+                        {% else %}Sem professor vinculado{% endif %}
+                    </td>
+                    <td>{{ tc.observacao or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        {% if assinatura_gestor and assinatura_gestor.tem_gestor and assinatura_gestor.usar_em_relatorios %}
+        {% include '_bloco_assinatura_secretaria.html' %}
+        {% endif %}
+
+        <div class="footer">
+            <span>Sistema Gestoor 360 — Módulo de Indicadores Educacionais</span>
+            <span>Emitido por: <strong>{{ emitido_por }}</strong> em {{ emitido_em }}</span>
+        </div>
+    </div>
+</body>
+</html>

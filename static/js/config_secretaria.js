@@ -106,7 +106,12 @@
 
         renderizarGestor(data.gestor, data.historico_gestores || [], data.secretaria);
         renderizarFuncoes(data.funcoes || []);
-        renderizarLocais(data.locais || []);
+        const ehEduc = Boolean(data.secretaria && data.secretaria.eh_educacao);
+        const boxAnosNovo = document.getElementById('boxAnosOfertadosNovoLocal');
+        if (boxAnosNovo) boxAnosNovo.classList.toggle('hidden', !ehEduc);
+        const selTipoNovo = document.getElementById('cfgLocalTipoUnidade');
+        if (selTipoNovo && ehEduc) selTipoNovo.value = 'ESCOLA';
+        renderizarLocais(data.locais || [], ehEduc);
         renderizarModeloContrato(data.modelo_contrato, data.modelo_personalizado);
     }
 
@@ -245,7 +250,7 @@
     }
 
     // ==================== ABA 3: LOCAIS DA SECRETARIA ====================
-    function renderizarLocais(lista) {
+    function renderizarLocais(lista, ehEducacao) {
         const ul = document.getElementById('listaLocaisSecretaria');
         if (!ul) return;
         if (!lista.length) {
@@ -254,7 +259,11 @@
         }
         ul.innerHTML = lista.map((l) => {
             const gps = l.latitude ? ` • <span class="text-blue-600 font-bold">GPS (${l.raio_permitido || 50}m)</span>` : '';
-            let acoes = `<button type="button" onclick='abrirModalEditarLocal(${l.id}, ${JSON.stringify(l.nome)}, ${JSON.stringify(l.latitude || "")}, ${JSON.stringify(l.longitude || "")}, ${l.raio_permitido || 50}, ${JSON.stringify(l.secretaria_id || "")}, ${JSON.stringify(l.tipo_unidade || "UNIDADE")})' class="text-blue-600 hover:text-blue-800 p-1.5 bg-blue-50 rounded-lg dark:bg-blue-900/30" title="Editar"><i class="ph ph-pencil-simple text-sm"></i></button>`;
+            const anosBadge = (l.anos_ofertados_resumo)
+                ? `<span class="inline-flex items-center gap-1 ml-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-100 text-[#0B3D2E] dark:bg-emerald-900/40 dark:text-emerald-300"><i class="ph-bold ph-graduation-cap"></i> ${escHtml(l.anos_ofertados_resumo)}</span>`
+                : (ehEducacao ? `<span class="inline-flex items-center ml-1.5 px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Anos não definidos</span>` : '');
+            const anosJson = JSON.stringify(l.anos_ofertados || []);
+            let acoes = `<button type="button" onclick='abrirModalEditarLocal(${l.id}, ${JSON.stringify(l.nome)}, ${JSON.stringify(l.latitude || "")}, ${JSON.stringify(l.longitude || "")}, ${l.raio_permitido || 50}, ${JSON.stringify(l.secretaria_id || "")}, ${JSON.stringify(l.tipo_unidade || "UNIDADE")}, ${anosJson}, ${ehEducacao ? "true" : "false"})' class="text-blue-600 hover:text-blue-800 p-1.5 bg-blue-50 rounded-lg dark:bg-blue-900/30" title="Editar"><i class="ph ph-pencil-simple text-sm"></i></button>`;
             if (CAN_DELETE) {
                 acoes += `<button type="button" onclick="confirmAction('/admin/delete_local/${l.id}', 'Excluir Local', 'Tem certeza? Verifique se não há servidores neste local.')" class="text-red-500 hover:text-red-700 p-1.5 bg-red-50 rounded-lg dark:bg-red-900/30" title="Excluir"><i class="ph ph-trash text-sm"></i></button>`;
             }
@@ -262,7 +271,9 @@
                 <li class="cfg-local-item flex justify-between items-center text-sm p-2.5 rounded-xl bg-gray-50/70 hover:bg-gray-100/80 dark:bg-gray-700/50 transition" data-nome="${escHtml(l.nome.toLowerCase())}">
                     <div class="min-w-0 pr-2">
                         <span class="font-bold text-gray-800 dark:text-gray-100 block truncate">${escHtml(l.nome)}</span>
-                        <span class="text-[10px] text-gray-400 uppercase">${escHtml(l.tipo_unidade || 'UNIDADE')}${gps}</span>
+                        <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                            <span class="text-[10px] text-gray-400 uppercase">${escHtml(l.tipo_unidade || 'UNIDADE')}${gps}</span>${anosBadge}
+                        </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">${acoes}</div>
                 </li>
