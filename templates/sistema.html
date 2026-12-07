@@ -538,10 +538,11 @@
 
                             <div>
                                 <label class="form-label">Vínculo</label>
-                                <select id="tipo_vinculo" name="tipo_vinculo" class="form-input bg-white">
+                                <select id="tipo_vinculo" name="tipo_vinculo" onchange="toggleCamposPortaria()" class="form-input bg-white">
                                     <option value="">Nenhum / Em branco</option>
                                     <option value="Comissionado">Comissionado</option>
                                     <option value="Contratado">Contratado (Temporário)</option>
+                                    <option value="Portaria">Portaria</option>
                                     <option value="Servidor Efetivo">Servidor Efetivo</option>
                                     <option value="Terceirizado">Terceirizado</option>
                                 </select>
@@ -557,8 +558,16 @@
                                     <option value="40">40 horas</option>
                                 </select>
                             </div>
-                            <div class="md:col-span-2"><label class="form-label">Nº Portaria / Decreto de Nomeação</label><input type="text" id="numero_portaria" name="numero_portaria" placeholder="Ex: Portaria nº 045/2027" class="form-input uppercase"></div>
-                            <div><label class="form-label">Data Portaria</label><input type="date" id="data_portaria" name="data_portaria" class="form-input"></div>
+                            <div id="bloco_dados_portaria" class="md:col-span-3 hidden grid grid-cols-1 md:grid-cols-3 gap-4 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800">
+                                <div class="md:col-span-2">
+                                    <label class="form-label text-amber-900 dark:text-amber-300">Nº da Portaria*</label>
+                                    <input type="text" id="numero_portaria" name="numero_portaria" placeholder="Ex: Portaria nº 045/2026" class="form-input uppercase bg-white border-amber-300 focus:border-amber-500">
+                                </div>
+                                <div>
+                                    <label class="form-label text-amber-900 dark:text-amber-300">Data da Publicação*</label>
+                                    <input type="date" id="data_portaria" name="data_portaria" class="form-input bg-white border-amber-300 focus:border-amber-500">
+                                </div>
+                            </div>
                             <div><label class="form-label">Exercício (Ano)</label><input type="number" id="ano_exercicio_atual" name="ano_exercicio_atual" value="{{ ano_atual_form or 2026 }}" min="2024" max="2035" class="form-input font-bold"></div>
                         </div>
                     </div>
@@ -1050,6 +1059,24 @@
             }
         }
         
+        function toggleCamposPortaria(forcarExibir = false) {
+            const sel = document.getElementById('tipo_vinculo');
+            const bloco = document.getElementById('bloco_dados_portaria');
+            const inpNum = document.getElementById('numero_portaria');
+            const inpData = document.getElementById('data_portaria');
+            if (!sel || !bloco) return;
+            const ehPortaria = (sel.value || '').trim().toUpperCase() === 'PORTARIA';
+            const temDadosExistentes = Boolean((inpNum && inpNum.value.trim()) || (inpData && inpData.value.trim()));
+            const mostrar = ehPortaria || (forcarExibir && temDadosExistentes);
+            bloco.classList.toggle('hidden', !mostrar);
+            if (inpNum) inpNum.required = ehPortaria;
+            if (inpData) inpData.required = ehPortaria;
+            if (!mostrar) {
+                if (inpNum) inpNum.value = '';
+                if (inpData) inpData.value = '';
+            }
+        }
+
         function limparFormulario() { 
             document.getElementById('employeeForm').reset(); 
             document.getElementById('id_funcionario').value = ''; 
@@ -1065,6 +1092,7 @@
             toggleIndicacao(false);
             togglePCD(false);
             toggleEspecialidade();
+            toggleCamposPortaria(false);
             toggleApoioField();
             atualizarCompletudeForm();
             switchTab('form'); // Garante que a aba mude caso esteja na tabela
@@ -1148,6 +1176,7 @@
             document.getElementById('dt_termino').value = data.dt_termino && data.dt_termino != 'None' ? data.dt_termino : ''; 
             if (document.getElementById('numero_portaria')) document.getElementById('numero_portaria').value = data.numero_portaria || '';
             if (document.getElementById('data_portaria')) document.getElementById('data_portaria').value = data.data_portaria && data.data_portaria != 'None' ? data.data_portaria : '';
+            if (typeof toggleCamposPortaria === 'function') toggleCamposPortaria(true);
             if (document.getElementById('zona_moradia')) document.getElementById('zona_moradia').value = data.zona_moradia || 'URBANA';
             if (document.getElementById('povoado_comunidade')) document.getElementById('povoado_comunidade').value = data.povoado_comunidade || '';
             if (document.getElementById('gratificacao_valor')) document.getElementById('gratificacao_valor').value = data.gratificacao_valor ? Number(data.gratificacao_valor).toFixed(2).replace('.', ',') : '';
@@ -2237,6 +2266,8 @@
         if(document.getElementById('zona_moradia')) document.getElementById('zona_moradia').value = f.zona_moradia || 'URBANA';
         if(document.getElementById('povoado_comunidade')) document.getElementById('povoado_comunidade').value = f.povoado_comunidade || '';
         if(document.getElementById('numero_portaria')) document.getElementById('numero_portaria').value = f.numero_portaria || '';
+        if(document.getElementById('data_portaria')) document.getElementById('data_portaria').value = f.data_portaria || '';
+        if(typeof toggleCamposPortaria === 'function') toggleCamposPortaria(true);
 
         // Normaliza jornada_trabalho ("40 horas" -> "40") para o <select required> aceitar!
         if(document.getElementById('jornada_trabalho')) {

@@ -220,7 +220,7 @@
                         </tr>
                         <tr>
                             <td colspan="2"><span class="pdf-label">Nº PORTARIA / DECRETO</span><span class="pdf-value">{{ f.numero_portaria or '---' }}</span></td>
-                            <td><span class="pdf-label">DATA PORTARIA</span><span class="pdf-value">{{ f.data_portaria.strftime('%d/%m/%Y') if f.data_portaria else '---' }}</span></td>
+                            <td><span class="pdf-label">DATA PUBLICAÇÃO PORTARIA</span><span class="pdf-value">{{ f.data_portaria.strftime('%d/%m/%Y') if f.data_portaria else '---' }}</span></td>
                             <td><span class="pdf-label">EXERCÍCIO VIGENTE</span><span class="pdf-value">{{ f.ano_exercicio_atual or 2026 }}</span></td>
                         </tr>
                         {% if lotacao_pedagogica and lotacao_pedagogica.escolas %}

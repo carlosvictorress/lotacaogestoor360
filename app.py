@@ -2442,6 +2442,7 @@ def buscar_servidor_inativo_cpf():
             "zona_moradia": func_inativo.zona_moradia or "URBANA",
             "povoado_comunidade": func_inativo.povoado_comunidade or "",
             "numero_portaria": func_inativo.numero_portaria or "",
+            "data_portaria": func_inativo.data_portaria.strftime("%Y-%m-%d") if func_inativo.data_portaria else "",
             "tem_foto_3x4": bool(func_inativo.foto_3x4_b64),
             "lotacoes_pedagogicas": lots_agrupadas,
         }
@@ -3321,6 +3322,11 @@ def sistema():
         if not dados_form.get("escolaridade") or not dados_form.get("escolaridade").strip():
             flash("O Grau de Escolaridade é obrigatório!", "error")
             return redirect(url_for("sistema"))
+
+        if (dados_form.get("tipo_vinculo") or "").strip().upper() == "PORTARIA":
+            if not dados_form.get("numero_portaria") or not dados_form.get("data_portaria"):
+                flash("Para vínculo por Portaria, informe o Número da Portaria e a Data da Publicação!", "error")
+                return redirect(url_for("sistema"))
 
         dados_form["municipio_id"] = (
             sec_obj.municipio_id

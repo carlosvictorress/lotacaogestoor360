@@ -43,6 +43,8 @@ def classify_vinculo(tipo_vinculo: Optional[str]) -> str:
         return "NAO_INFORMADO"
     if "COMISSION" in raw:
         return "COMISSIONADO"
+    if "PORTARIA" in raw:
+        return "PORTARIA"
     if "CONTRAT" in raw or "TEMPOR" in raw or "PRESTAD" in raw or "SELETIV" in raw:
         return "CONTRATADO"
     if "EFETIV" in raw or "CONCURS" in raw or "ESTATUT" in raw:
@@ -55,7 +57,7 @@ def classify_vinculo(tipo_vinculo: Optional[str]) -> str:
 
 
 def is_comissionado_ou_contratado(tipo_vinculo: Optional[str]) -> bool:
-    return classify_vinculo(tipo_vinculo) in ("COMISSIONADO", "CONTRATADO")
+    return classify_vinculo(tipo_vinculo) in ("COMISSIONADO", "CONTRATADO", "PORTARIA")
 
 
 def get_salario_valor(func_obj) -> float:
@@ -154,7 +156,7 @@ def build_prefeito_dashboard_data(
     def _matches_scope(f) -> bool:
         cat = classify_vinculo(f.tipo_vinculo)
         if filtro_escopo == "comissionados_contratados":
-            return cat in ("COMISSIONADO", "CONTRATADO")
+            return cat in ("COMISSIONADO", "CONTRATADO", "PORTARIA")
         if filtro_escopo == "comissionado":
             return cat == "COMISSIONADO"
         if filtro_escopo == "contratado":
