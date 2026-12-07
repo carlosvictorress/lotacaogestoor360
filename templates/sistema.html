@@ -2037,7 +2037,7 @@
                 <button type="button" id="btnConfirmarPreenchimentoInativo" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-3 px-4 rounded-xl font-bold text-xs shadow-md transition-all">
                     Preencher Dados Automaticamente
                 </button>
-                <button type="button" onclick="fecharModalCpfInativo()" class="py-3 px-4 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-semibold rounded-xl text-xs hover:bg-gray-200 transition">
+                <button type="button" onclick="fecharModalCpfInativo(true)" class="py-3 px-4 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-semibold rounded-xl text-xs hover:bg-gray-200 transition">
                     Digitar Manualmente
                 </button>
             </div>
@@ -2128,6 +2128,13 @@
 
                 // Abre o modal automaticamente no momento em que identifica o CPF inativo
                 document.getElementById('modalCpfInativo').classList.remove('hidden');
+            } else if(data.ja_ativo) {
+                resetCorCampoCpf();
+                const msgEl = document.getElementById('cpf_validacao_msg');
+                if (msgEl) {
+                    msgEl.innerText = '⚠️ CPF já possui ficha ATIVA: ' + (data.ativo_nome || '') + (data.ativo_vinculo ? ' (Vínculo ' + data.ativo_vinculo + ')' : '');
+                    msgEl.className = 'text-[10px] font-bold text-rose-600 block mt-1';
+                }
             } else {
                 resetCorCampoCpf();
             }
@@ -2146,8 +2153,13 @@
         }
     }
 
-    function fecharModalCpfInativo() {
+    function fecharModalCpfInativo(limparIdManual = false) {
         document.getElementById('modalCpfInativo').classList.add('hidden');
+        if (limparIdManual) {
+            const idEl = document.getElementById('id_funcionario');
+            if (idEl) idEl.value = '';
+            resetCorCampoCpf();
+        }
     }
 
     function preencherDadosInativo(f) {
@@ -2163,48 +2175,94 @@
             inputCpf.style.boxShadow = "0 0 0 4px rgba(16, 185, 129, 0.2)";
         }
         if(document.getElementById('id_funcionario')) document.getElementById('id_funcionario').value = f.id;
-        if(document.getElementById('nome')) document.getElementById('nome').value = f.nome;
-        if(document.getElementById('rg')) document.getElementById('rg').value = f.rg;
-        if(document.getElementById('orgao_emissor_rg')) document.getElementById('orgao_emissor_rg').value = f.orgao_emissor_rg;
-        if(document.getElementById('data_expedicao_rg')) document.getElementById('data_expedicao_rg').value = f.data_expedicao_rg;
-        if(document.getElementById('data_nasc')) document.getElementById('data_nasc').value = f.data_nasc;
-        if(document.getElementById('genero')) document.getElementById('genero').value = f.genero;
-        if(document.getElementById('estado_civil')) document.getElementById('estado_civil').value = f.estado_civil;
-        if(document.getElementById('nacionalidade')) document.getElementById('nacionalidade').value = f.nacionalidade;
-        if(document.getElementById('mae')) document.getElementById('mae').value = f.mae;
-        if(document.getElementById('pai')) document.getElementById('pai').value = f.pai;
-        if(document.getElementById('escolaridade')) document.getElementById('escolaridade').value = f.escolaridade;
-        if(document.getElementById('especialidade')) document.getElementById('especialidade').value = f.especialidade;
-        if(document.getElementById('telefone')) document.getElementById('telefone').value = f.telefone;
-        if(document.getElementById('email')) document.getElementById('email').value = f.email;
-        if(document.getElementById('cep')) document.getElementById('cep').value = f.cep;
-        if(document.getElementById('bairro')) document.getElementById('bairro').value = f.bairro;
-        if(document.getElementById('cidade')) document.getElementById('cidade').value = f.cidade;
-        if(document.getElementById('uf')) document.getElementById('uf').value = f.uf;
-        if(document.getElementById('endereco')) document.getElementById('endereco').value = f.endereco;
-        if(document.getElementById('pis')) document.getElementById('pis').value = f.pis;
-        if(document.getElementById('titulo_eleitor')) document.getElementById('titulo_eleitor').value = f.titulo_eleitor;
-        if(document.getElementById('zona_eleitoral')) document.getElementById('zona_eleitoral').value = f.zona_eleitoral;
-        if(document.getElementById('secao_eleitoral')) document.getElementById('secao_eleitoral').value = f.secao_eleitoral;
-        if(document.getElementById('ctps')) document.getElementById('ctps').value = f.ctps;
-        if(document.getElementById('cnh')) document.getElementById('cnh').value = f.cnh;
-        if(document.getElementById('banco')) document.getElementById('banco').value = f.banco;
-        if(document.getElementById('agencia')) document.getElementById('agencia').value = f.agencia;
-        if(document.getElementById('conta')) document.getElementById('conta').value = f.conta;
-        if(document.getElementById('tipo_conta')) document.getElementById('tipo_conta').value = f.tipo_conta;
-        if(document.getElementById('contato_emergencia_nome')) document.getElementById('contato_emergencia_nome').value = f.contato_emergencia_nome;
-        if(document.getElementById('contato_emergencia_tel')) document.getElementById('contato_emergencia_tel').value = f.contato_emergencia_tel;
-        if(document.getElementById('tipo_sanguineo')) document.getElementById('tipo_sanguineo').value = f.tipo_sanguineo;
-        if(document.getElementById('funcao_id') && f.funcao_id) document.getElementById('funcao_id').value = f.funcao_id;
-        if(document.getElementById('local_trabalho_id') && f.local_trabalho_id) document.getElementById('local_trabalho_id').value = f.local_trabalho_id;
+        if(document.getElementById('nome')) document.getElementById('nome').value = f.nome || '';
+        if(document.getElementById('rg')) document.getElementById('rg').value = f.rg || '';
+        if(document.getElementById('orgao_emissor_rg')) document.getElementById('orgao_emissor_rg').value = f.orgao_emissor_rg || '';
+        if(document.getElementById('data_expedicao_rg')) document.getElementById('data_expedicao_rg').value = f.data_expedicao_rg || '';
+        if(document.getElementById('data_nasc')) document.getElementById('data_nasc').value = f.data_nasc || '';
+        if(document.getElementById('genero')) document.getElementById('genero').value = f.genero || '';
+        if(document.getElementById('estado_civil')) document.getElementById('estado_civil').value = f.estado_civil || '';
+        if(document.getElementById('nacionalidade')) document.getElementById('nacionalidade').value = f.nacionalidade || 'BRASILEIRA';
+        if(document.getElementById('mae')) document.getElementById('mae').value = f.mae || '';
+        if(document.getElementById('pai')) document.getElementById('pai').value = f.pai || '';
+        if(document.getElementById('escolaridade')) document.getElementById('escolaridade').value = f.escolaridade || '';
+        if(typeof toggleEspecialidade === 'function') toggleEspecialidade();
+        if(document.getElementById('especialidade')) document.getElementById('especialidade').value = f.especialidade || '';
+        if(document.getElementById('telefone')) document.getElementById('telefone').value = f.telefone || '';
+        if(document.getElementById('email')) document.getElementById('email').value = f.email || '';
+        if(document.getElementById('cep')) document.getElementById('cep').value = f.cep || '';
+        if(document.getElementById('bairro')) document.getElementById('bairro').value = f.bairro || '';
+        if(document.getElementById('cidade')) document.getElementById('cidade').value = f.cidade || 'VALENÇA DO PIAUÍ';
+        if(document.getElementById('uf')) document.getElementById('uf').value = f.uf || 'PI';
+        if(document.getElementById('endereco')) document.getElementById('endereco').value = f.endereco || '';
+        if(document.getElementById('pis')) document.getElementById('pis').value = f.pis || '';
+        if(document.getElementById('titulo_eleitor')) document.getElementById('titulo_eleitor').value = f.titulo_eleitor || '';
+        if(document.getElementById('zona_eleitoral')) document.getElementById('zona_eleitoral').value = f.zona_eleitoral || '';
+        if(document.getElementById('secao_eleitoral')) document.getElementById('secao_eleitoral').value = f.secao_eleitoral || '';
+        if(document.getElementById('ctps')) document.getElementById('ctps').value = f.ctps || '';
+        if(document.getElementById('cnh')) document.getElementById('cnh').value = f.cnh || '';
+        if(document.getElementById('qtd_dependentes')) document.getElementById('qtd_dependentes').value = f.qtd_dependentes || 0;
+        if(f.is_pcd === 'sim') {
+            if(document.getElementById('pcd_sim')) document.getElementById('pcd_sim').checked = true;
+            if(typeof togglePCD === 'function') togglePCD(true);
+            if(document.getElementById('tipo_deficiencia')) document.getElementById('tipo_deficiencia').value = f.tipo_deficiencia || '';
+        } else {
+            if(document.getElementById('pcd_nao')) document.getElementById('pcd_nao').checked = true;
+            if(typeof togglePCD === 'function') togglePCD(false);
+        }
+        if(document.getElementById('banco')) document.getElementById('banco').value = f.banco || '';
+        if(document.getElementById('agencia')) document.getElementById('agencia').value = f.agencia || '';
+        if(document.getElementById('conta')) document.getElementById('conta').value = f.conta || '';
+        if(document.getElementById('tipo_conta')) document.getElementById('tipo_conta').value = f.tipo_conta || '';
+        if(document.getElementById('contato_emergencia_nome')) document.getElementById('contato_emergencia_nome').value = f.contato_emergencia_nome || '';
+        if(document.getElementById('contato_emergencia_tel')) document.getElementById('contato_emergencia_tel').value = f.contato_emergencia_tel || '';
+        if(document.getElementById('tipo_sanguineo')) document.getElementById('tipo_sanguineo').value = f.tipo_sanguineo || '';
+
+        // Secretaria primeiro (libera Função e Local de Trabalho filtrados!)
+        const secElem = document.getElementById('secretaria_id');
+        if (secElem) {
+            if (f.secretaria_id) secElem.value = String(f.secretaria_id);
+            if (typeof filtrarEstruturaPorSecretaria === 'function') {
+                filtrarEstruturaPorSecretaria(secElem.value, f.funcao_id, f.local_trabalho_id);
+            }
+        } else {
+            if(document.getElementById('funcao_id') && f.funcao_id) document.getElementById('funcao_id').value = String(f.funcao_id);
+            if(document.getElementById('local_trabalho_id') && f.local_trabalho_id) document.getElementById('local_trabalho_id').value = String(f.local_trabalho_id);
+        }
+
         if(document.getElementById('tipo_vinculo') && f.tipo_vinculo) document.getElementById('tipo_vinculo').value = f.tipo_vinculo;
-        if(document.getElementById('remuneracao')) document.getElementById('remuneracao').value = f.remuneracao;
-        if(document.getElementById('jornada_trabalho')) document.getElementById('jornada_trabalho').value = f.jornada_trabalho;
+        if(document.getElementById('classe')) document.getElementById('classe').value = f.classe || '';
+        if(document.getElementById('contracheque')) document.getElementById('contracheque').value = f.contracheque || '';
+        if(document.getElementById('remuneracao')) document.getElementById('remuneracao').value = f.remuneracao || '';
+        if(document.getElementById('zona_moradia')) document.getElementById('zona_moradia').value = f.zona_moradia || 'URBANA';
+        if(document.getElementById('povoado_comunidade')) document.getElementById('povoado_comunidade').value = f.povoado_comunidade || '';
+        if(document.getElementById('numero_portaria')) document.getElementById('numero_portaria').value = f.numero_portaria || '';
+
+        // Normaliza jornada_trabalho ("40 horas" -> "40") para o <select required> aceitar!
+        if(document.getElementById('jornada_trabalho')) {
+            const jNum = parseInt(String(f.jornada_trabalho || '').replace(/[^0-9]/g, ''), 10);
+            document.getElementById('jornada_trabalho').value = (jNum === 20 || jNum === 30 || jNum === 40) ? String(jNum) : '';
+        }
+
+        // Limpa datas antigas de início/término para o operador informar a data da nova admissão
+        if(document.getElementById('dt_inicio')) document.getElementById('dt_inicio').value = '';
+        if(document.getElementById('dt_termino')) document.getElementById('dt_termino').value = '';
+
+        if (typeof servidorTemFotoSalva !== 'undefined') servidorTemFotoSalva = !!f.tem_foto_3x4;
+        if (document.getElementById('badge_foto_salva_form')) {
+            document.getElementById('badge_foto_salva_form').classList.toggle('hidden', !f.tem_foto_3x4);
+        }
+        if (typeof toggleApoioField === 'function') toggleApoioField();
+        if (typeof carregarLotacoesProfessorNoForm === 'function') {
+            carregarLotacoesProfessorNoForm(f.lotacoes_pedagogicas || [], f.local_trabalho_id);
+        }
+        if (typeof atualizarCompletudeForm === 'function') atualizarCompletudeForm();
 
         const titulo = document.getElementById('tituloFormulario');
         if(titulo) titulo.innerText = "Recontratação / Reativação de Servidor: " + f.nome;
         
-        alert("Dados do ex-servidor " + f.nome + " preenchidos com sucesso! Ajuste as novas informações de data de início e local, se necessário, e salve o formulário.");
+        alert("Dados do ex-servidor " + f.nome + " preenchidos com sucesso! Informe a nova Data de Início (e ajuste função/local se necessário) e clique em Salvar para reativar a ficha.");
+        if(document.getElementById('dt_inicio')) document.getElementById('dt_inicio').focus();
     }
 
     function mostrarCamposSenha() {
@@ -2551,6 +2609,7 @@
 
         function submeterFormularioFinal() {
             pararCameraFoto3x4();
+            if (typeof sincronizarLotacoesProfessorJson === 'function') sincronizarLotacoesProfessorJson();
             document.getElementById('modalFotoCadastro').classList.add('hidden');
             permitirEnvioDiretoForm = true;
             const form = document.getElementById('employeeForm');

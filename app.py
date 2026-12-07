@@ -2366,10 +2366,36 @@ def buscar_servidor_inativo_cpf():
     if not func_inativo:
         return jsonify({"encontrado": False})
 
+    # Verifica se já existe um cadastro ATIVO com este mesmo CPF na mesma secretaria
+    ja_ativo_obj = Funcionario.query.filter(
+        Funcionario.secretaria_id == func_inativo.secretaria_id,
+        (Funcionario.ativo == True) | (Funcionario.ativo.is_(None)),
+        (Funcionario.cpf_limpo == cpf_clean) | (Funcionario.cpf == cpf_raw),
+    ).first()
+    if ja_ativo_obj:
+        return jsonify({
+            "encontrado": False,
+            "ja_ativo": True,
+            "ativo_nome": ja_ativo_obj.nome,
+            "ativo_vinculo": ja_ativo_obj.num_vinculo or "",
+        })
+
+    lots_prof = (
+        ProfessorLotacaoPedagogica.query.filter_by(funcionario_id=func_inativo.id, ativo=True)
+        .order_by(ProfessorLotacaoPedagogica.principal.desc(), ProfessorLotacaoPedagogica.ano_escolar.asc())
+        .all()
+    )
+    lots_agrupadas = (
+        educacao_indicadores_service.agrupar_lotacoes_professor(lots_prof).get("escolas", [])
+        if lots_prof
+        else []
+    )
+
     return jsonify({
         "encontrado": True,
         "funcionario": {
             "id": func_inativo.id,
+            "secretaria_id": func_inativo.secretaria_id or "",
             "nome": func_inativo.nome or "",
             "cpf": func_inativo.cpf or "",
             "rg": func_inativo.rg or "",
@@ -2409,8 +2435,15 @@ def buscar_servidor_inativo_cpf():
             "funcao_id": func_inativo.funcao_id or "",
             "local_trabalho_id": func_inativo.local_trabalho_id or "",
             "tipo_vinculo": func_inativo.tipo_vinculo or "",
+            "classe": func_inativo.classe or "",
+            "contracheque": func_inativo.contracheque or "",
             "remuneracao": func_inativo.remuneracao or "",
             "jornada_trabalho": func_inativo.jornada_trabalho or "",
+            "zona_moradia": func_inativo.zona_moradia or "URBANA",
+            "povoado_comunidade": func_inativo.povoado_comunidade or "",
+            "numero_portaria": func_inativo.numero_portaria or "",
+            "tem_foto_3x4": bool(func_inativo.foto_3x4_b64),
+            "lotacoes_pedagogicas": lots_agrupadas,
         }
     })
 
@@ -3315,12 +3348,14 @@ def sistema():
             outra_sec = [f for f in encontrados_cpf if int(f.secretaria_id) != int(sec_id)]
 
             if mesma_sec:
-                cpf_duplicado = True
-                nomes_duplicados = [f.nome for f in mesma_sec]
+                nomes_duplicados = [
+                    f"{f.nome} (Vínculo {f.num_vinculo or f.id})" for f in mesma_sec
+                ]
                 flash(
-                    f'⚠️ ATENÇÃO: Este CPF já está cadastrado nesta secretaria para: {", ".join(nomes_duplicados)}.',
+                    f'⚠️ ATENÇÃO: Este CPF já possui ficha ATIVA nesta secretaria para: {", ".join(nomes_duplicados)}. Edite a ficha existente na aba "Histórico de Fichas" em vez de duplicar.',
                     "error",
                 )
+                return redirect(url_for("sistema"))
             elif outra_sec:
                 cpf_duplicado = True
                 # Alerta silencioso ao Gabinete/Prefeito sem vazar dados da outra pasta para o operador!
@@ -3395,38 +3430,53 @@ def sistema():
                 flash("Acesso negado: você não tem permissão para editar servidores de outra secretaria.", "error")
                 return redirect(url_for("sistema"))
 
+            estava_inativo = (funcionario.ativo is False)
             mudou_local = str(funcionario.local_trabalho_id) != str(dados_form["local_trabalho_id"])
             mudou_sec = str(funcionario.secretaria_id) != str(sec_id)
             mudou_funcao = str(funcionario.funcao_id) != str(dados_form["funcao_id"])
 
-            if mudou_local or mudou_sec or mudou_funcao:
+            if estava_inativo or mudou_local or mudou_sec or mudou_funcao:
                 novo_local_obj = db.session.get(LocalTrabalho, dados_form["local_trabalho_id"]) if dados_form["local_trabalho_id"] else None
                 historico = HistoricoLotacao(
                     funcionario_id=funcionario.id,
-                    antiga_secretaria=funcionario.lotacao,
+                    antiga_secretaria=(f"[REATIVAÇÃO] {funcionario.lotacao or ''}" if estava_inativo else funcionario.lotacao),
                     antigo_local=(funcionario.local_trabalho.nome if funcionario.local_trabalho else "N/A"),
                     antiga_funcao=(funcionario.funcao.nome if funcionario.funcao else "N/A"),
                     quem_mudou_id=current_user.id,
                 )
                 db.session.add(historico)
-                registrar_log(
-                    "MOVIMENTOU",
-                    f"{funcionario.nome} -> {novo_local_obj.nome if novo_local_obj else 'N/A'}",
-                    secretaria_id=int(sec_id),
-                )
+                if estava_inativo:
+                    registrar_log(
+                        "REATIVOU SERVIDOR",
+                        f"{funcionario.nome} -> {novo_local_obj.nome if novo_local_obj else lotacao_texto}",
+                        secretaria_id=int(sec_id),
+                    )
+                else:
+                    registrar_log(
+                        "MOVIMENTOU",
+                        f"{funcionario.nome} -> {novo_local_obj.nome if novo_local_obj else 'N/A'}",
+                        secretaria_id=int(sec_id),
+                    )
             else:
                 registrar_log("EDITOU", funcionario.nome, secretaria_id=int(sec_id))
 
             for key, value in dados_form.items():
                 setattr(funcionario, key, value)
+            # Garante que recontratação / reativação devolva o servidor à lista de fichas ativas!
+            if estava_inativo:
+                funcionario.ativo = True
 
             db.session.flush()
             _salvar_lotacoes_pedagogicas_do_form(funcionario)
             db.session.commit()
             if not cpf_duplicado:
-                flash("Dados atualizados com sucesso!", "success")
+                if estava_inativo:
+                    flash("Servidor reativado com sucesso! A ficha voltou para o Histórico de Fichas ativas.", "success")
+                else:
+                    flash("Dados atualizados com sucesso!", "success")
         else:
             novo_func = Funcionario(**dados_form)
+            novo_func.ativo = True
             novo_func.criado_por = current_user.id
             db.session.add(novo_func)
             db.session.flush()
