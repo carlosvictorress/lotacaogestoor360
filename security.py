@@ -185,14 +185,9 @@ def has_permission(user, permission: str) -> bool:
 
 
 def get_default_home_endpoint(user) -> str:
-    role = normalize_role(user)
-    if role == "prefeito":
-        return "painel_prefeito"
-    if role == "estrategia_eleitoral":
-        return "eleitoral_estrategia"
-    if role in ("super_admin", "secretario", "rh_secretaria"):
-        return "admin_dashboard"
-    return "sistema"
+    if user and getattr(user, "is_authenticated", False):
+        return "menu_principal"
+    return "login"
 
 
 # ==============================================================================

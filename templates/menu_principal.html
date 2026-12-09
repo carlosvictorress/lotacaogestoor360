@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu Principal — Gestoor 360 | {{ municipio_nome }}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: #F4F7F6;
+            color: #1E293B;
+        }
+
+        .menu-header {
+            background: #FFFFFF;
+            border-bottom: 2.5px solid #16804B;
+            box-shadow: 0 2px 12px rgba(11, 77, 50, 0.05);
+        }
+
+        .menu-section-card {
+            background: #FFFFFF;
+            border: 1px solid #E6EFEA;
+            border-radius: 18px;
+            box-shadow: 0 2px 10px rgba(15, 45, 30, 0.035);
+            transition: box-shadow 0.2s ease;
+        }
+
+        .menu-section-card:hover {
+            box-shadow: 0 6px 20px rgba(15, 45, 30, 0.06);
+        }
+
+        .section-accent-bar {
+            width: 4px;
+            height: 20px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #16804B 0%, #0E6037 100%);
+            flex-shrink: 0;
+        }
+
+        .module-tile {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 10px;
+            min-height: 112px;
+            padding: 16px 10px;
+            border-radius: 16px;
+            background: #EFF8F3;
+            border: 1px solid #E3F2EA;
+            color: #1E293B;
+            text-decoration: none;
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+        }
+
+        .module-tile:hover {
+            background: #E2F4EA;
+            border-color: #A8DAC0;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(16, 120, 70, 0.11);
+        }
+
+        .module-tile:active {
+            transform: translateY(0);
+        }
+
+        .module-tile .tile-icon {
+            font-size: 30px;
+            color: #0B5233;
+            line-height: 1;
+            transition: transform 0.18s ease, color 0.18s ease;
+        }
+
+        .module-tile:hover .tile-icon {
+            color: #073D25;
+            transform: scale(1.07);
+        }
+
+        .module-tile .tile-label {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.25;
+            color: #1E293B;
+        }
+
+        .quick-strip-bar {
+            background: #FFFFFF;
+            border: 1px solid #E6EFEA;
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(15, 45, 30, 0.03);
+        }
+
+        .quick-strip-item {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 14px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #24332C;
+            border-radius: 12px;
+            transition: all 0.16s ease;
+            white-space: nowrap;
+        }
+
+        .quick-strip-item i {
+            font-size: 18px;
+            color: #0E663C;
+        }
+
+        .quick-strip-item:hover {
+            background: #EEF8F2;
+            color: #0B4D30;
+        }
+
+        .quick-strip-item.logout-item:hover {
+            background: #FEF2F2;
+            color: #B91C1C;
+        }
+
+        .quick-strip-item.logout-item:hover i {
+            color: #B91C1C;
+        }
+
+        .institutional-banner {
+            position: relative;
+            overflow: hidden;
+            border-radius: 18px;
+            border: 1px solid #D9ECE2;
+            background: linear-gradient(112deg, #DFF2E8 0%, #EDF8F2 50%, #FFFFFF 100%);
+            box-shadow: 0 2px 10px rgba(15, 45, 30, 0.04);
+        }
+
+        .menu-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .menu-scroll::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    {% set total_notificacoes = (pending_count or 0) + (atestados_pendentes_count or 0) + (solicitacoes_dados_pendentes_count or 0) %}
+
+    <!-- ====================================================================== -->
+    <!-- CABEÇALHO SUPERIOR INSTITUCIONAL                                       -->
+    <!-- ====================================================================== -->
+    <header class="menu-header sticky top-0 z-40">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+
+            <!-- Identidade Prefeitura + Marca GESTOOR 360 -->
+            <div class="flex items-center gap-4 sm:gap-5">
+                <a href="{{ url_for('menu_principal') }}" class="flex items-center gap-3 group">
+                    <img src="{{ url_for('static', filename='logo.jpg') }}"
+                         alt="Brasão {{ municipio_nome }}"
+                         class="h-11 w-11 object-contain mix-blend-multiply flex-shrink-0 transition-transform group-hover:scale-105">
+                    <div class="leading-tight">
+                        <p class="text-[11px] font-medium text-slate-600 tracking-tight">Prefeitura Municipal de</p>
+                        <h1 class="text-base sm:text-lg font-extrabold text-[#0B5D3B] tracking-tight leading-none mt-0.5">
+                            {{ municipio_nome }}
+                        </h1>
+                    </div>
+                </a>
+
+                <div class="hidden sm:block h-10 w-px bg-slate-200"></div>
+
+                <!-- Marca GESTOOR 360 -->
+                <div class="hidden md:flex flex-col items-start leading-none">
+                    <div class="flex items-center gap-1.5 relative">
+                        <img src="{{ url_for('static', filename='logo.png') }}"
+                             alt="Gestoor"
+                             class="h-6 w-auto object-contain">
+                        <span class="relative inline-flex items-center text-[21px] font-extrabold italic tracking-tight text-[#16804B] leading-none">
+                            360
+                            <svg class="absolute -top-2 -right-3 w-7 h-5 pointer-events-none" viewBox="0 0 36 22" fill="none">
+                                <path d="M2 5C14 0.5 29 3 32 14" stroke="#F5B800" stroke-width="3.2" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <p class="text-[10px] font-semibold text-[#0E6037]/85 mt-1 tracking-tight">
+                        A tecnologia a favor da gestão pública
+                    </p>
+                </div>
+            </div>
+
+            <!-- Barra de Busca Central -->
+            <div class="order-3 lg:order-2 w-full lg:w-auto lg:flex-1 lg:max-w-md">
+                <div class="relative">
+                    <i class="ph ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-lg pointer-events-none"></i>
+                    <input type="text"
+                           id="globalMenuSearch"
+                           autocomplete="off"
+                           oninput="filtrarMenuPrincipal(this.value)"
+                           onkeydown="handleSearchKeydown(event)"
+                           placeholder="Pesquisar no sistema..."
+                           class="w-full pl-11 pr-10 py-2.5 text-sm font-medium bg-[#EFF3F1] text-slate-800 placeholder-slate-500 rounded-full border border-transparent focus:bg-white focus:border-[#16804B]/40 focus:ring-2 focus:ring-[#16804B]/20 outline-none transition">
+                    <button type="button"
+                            id="btnClearSearch"
+                            onclick="limparBuscaMenu()"
+                            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
+                            title="Limpar pesquisa">
+                        <i class="ph ph-x-circle text-base"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Notificações + Perfil do Usuário -->
+            <div class="order-2 lg:order-3 flex items-center gap-3 sm:gap-4">
+
+                <!-- Sino de Notificações -->
+                <div class="relative">
+                    <button type="button"
+                            id="btnNotifMenu"
+                            onclick="toggleDropdown('dropdownNotifMenu', 'dropdownUserMenu')"
+                            class="relative p-2.5 rounded-full text-slate-700 hover:bg-[#EFF8F3] hover:text-[#0B5D3B] transition"
+                            title="Notificações e Pendências">
+                        <i class="ph ph-bell text-[22px]"></i>
+                        {% if total_notificacoes > 0 %}
+                        <span class="absolute top-1 right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                            {{ total_notificacoes if total_notificacoes < 100 else '99+' }}
+                        </span>
+                        {% endif %}
+                    </button>
+
+                    <div id="dropdownNotifMenu"
+                         class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-[#E2ECE7] z-50 overflow-hidden">
+                        <div class="px-4 py-3 bg-[#F6FBF8] border-b border-[#E6EFEA] flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B5D3B]">Central de Pendências</span>
+                            <span class="text-[11px] font-bold text-slate-500">{{ total_notificacoes }} pendência(s)</span>
+                        </div>
+
+                        <div class="divide-y divide-slate-100 max-h-80 overflow-y-auto menu-scroll">
+                            {% if has_perm('validate_cadastros') and pending_count > 0 %}
+                            <a href="{{ url_for('validar_cadastros') }}" class="flex items-center justify-between px-4 py-3 hover:bg-[#F3FAF6] transition">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="ph ph-check-circle text-lg"></i></span>
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-800">Cadastros aguardando validação</p>
+                                        <p class="text-[11px] text-slate-500">Clique para revisar fichas pendentes</p>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">{{ pending_count }}</span>
+                            </a>
+                            {% endif %}
+
+                            {% if has_perm('view_atestados') and atestados_pendentes_count > 0 %}
+                            <a href="/admin/atestados" class="flex items-center justify-between px-4 py-3 hover:bg-[#F3FAF6] transition">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="ph ph-first-aid-kit text-lg"></i></span>
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-800">Atestados médicos pendentes</p>
+                                        <p class="text-[11px] text-slate-500">Aguardando análise e parecer do RH</p>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">{{ atestados_pendentes_count }}</span>
+                            </a>
+                            {% endif %}
+
+                            {% if has_perm('view_solicitacoes_dados') and solicitacoes_dados_pendentes_count > 0 %}
+                            <a href="{{ url_for('admin_solicitacoes_dados') }}" class="flex items-center justify-between px-4 py-3 hover:bg-[#F3FAF6] transition">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"><i class="ph ph-device-mobile text-lg"></i></span>
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-800">Solicitações App SERVIDOR 360</p>
+                                        <p class="text-[11px] text-slate-500">Alterações cadastrais para aprovar</p>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">{{ solicitacoes_dados_pendentes_count }}</span>
+                            </a>
+                            {% endif %}
+
+                            {% if notifications %}
+                            <div class="px-4 py-2 bg-slate-50/70">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Últimas Atividades</p>
+                            </div>
+                            {% for notif in notifications %}
+                            <div class="px-4 py-2.5 hover:bg-slate-50 transition">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-bold text-slate-700 truncate">{{ notif.acao }}</p>
+                                    <span class="text-[10px] text-slate-400 flex-shrink-0">{{ notif.data_hora.strftime('%d/%m %H:%M') if notif.data_hora else '' }}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ notif.alvo }}</p>
+                            </div>
+                            {% endfor %}
+                            {% elif total_notificacoes == 0 %}
+                            <div class="p-6 text-center text-xs text-slate-400">
+                                <i class="ph ph-check-circle text-2xl text-emerald-500 mb-1 block"></i>
+                                Nenhuma pendência no momento.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Perfil do Usuário -->
+                <div class="relative">
+                    <button type="button"
+                            onclick="toggleDropdown('dropdownUserMenu', 'dropdownNotifMenu')"
+                            class="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-[#EFF8F3] transition">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white font-extrabold text-sm flex items-center justify-center shadow-sm ring-2 ring-[#D5EDE0]">
+                            {{ iniciais_usuario }}
+                        </div>
+                        <div class="text-left hidden sm:block leading-tight">
+                            <p class="text-[13px] font-bold text-slate-900 max-w-[160px] truncate">{{ nome_usuario }}</p>
+                            <p class="text-[11px] font-medium text-slate-500 max-w-[160px] truncate">{{ user_role_label }}</p>
+                        </div>
+                        <i class="ph ph-caret-down text-slate-500 text-sm"></i>
+                    </button>
+
+                    <div id="dropdownUserMenu"
+                         class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-[#E2ECE7] z-50 overflow-hidden py-1.5">
+                        <div class="px-4 py-2.5 border-b border-slate-100">
+                            <p class="text-xs font-extrabold text-slate-800 truncate">{{ nome_usuario }}</p>
+                            <p class="text-[11px] text-slate-500 truncate">{{ user_role_label }}</p>
+                            {% if secretaria_nome %}
+                            <p class="text-[10px] font-semibold text-[#16804B] truncate mt-0.5">{{ secretaria_nome }}</p>
+                            {% endif %}
+                        </div>
+                        <button type="button"
+                                onclick="abrirModalAlterarSenha()"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#F1F9F4] hover:text-[#0B5D3B] transition text-left">
+                            <i class="ph ph-key text-base text-[#16804B]"></i> Alterar Minha Senha
+                        </button>
+                        <button type="button"
+                                onclick="abrirModalTermoVisualizacao()"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#F1F9F4] hover:text-[#0B5D3B] transition text-left">
+                            <i class="ph ph-shield-check text-base text-[#16804B]"></i> Termo de Segurança (LGPD)
+                        </button>
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <button type="button"
+                                onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão no Gestoor 360?')"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition text-left">
+                            <i class="ph ph-sign-out text-base"></i> Sair do Sistema
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- ====================================================================== -->
+    <!-- CONTEÚDO PRINCIPAL                                                     -->
+    <!-- ====================================================================== -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+
+        <!-- Mensagens Flash (exceto aviso_lgpd que abre modal) -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2">
+            {% for category, message in messages %}
+                {% if category != 'aviso_lgpd' %}
+                <div class="px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5 border shadow-sm
+                    {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
+                    {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+                    {% else %}bg-rose-50 text-rose-800 border-rose-200{% endif %}">
+                    <i class="ph {% if category == 'success' %}ph-check-circle{% elif category == 'warning' %}ph-warning{% else %}ph-warning-circle{% endif %} text-base"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- BARRA SUPERIOR DE ATALHOS RÁPIDOS (igual ao modelo anexo) -->
+        <nav aria-label="Atalhos rápidos" class="quick-strip-bar px-2 py-1.5 overflow-x-auto">
+            <div class="flex items-center justify-between min-w-max divide-x divide-slate-200/80">
+                {% if has_perm('view_prefeito_panel') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="{{ url_for('painel_prefeito') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-house-line"></i><span>Painel Prefeito</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('view_contratos') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="{{ url_for('pagina_contratos') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-file-text"></i><span>Contratos Gerados</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('view_gestoor_sign') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="{{ url_for('gestoor_sign_painel') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-pen-nib"></i><span>Gestoor Sign</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('view_eleitoral') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="{{ url_for('eleitoral_index') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-archive-box"></i><span>Eleitoral</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('view_atestados') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="/admin/atestados" class="quick-strip-item w-full">
+                        <i class="ph ph-heartbeat"></i><span>Atestados</span>
+                        {% if atestados_pendentes_count > 0 %}
+                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white">{{ atestados_pendentes_count }}</span>
+                        {% endif %}
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('view_admin_panel') %}
+                <div class="flex-1 flex justify-center px-1">
+                    <a href="{{ url_for('admin_dashboard') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-gauge"></i><span>Painel Gestor</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                <div class="flex-1 flex justify-center px-1">
+                    <button type="button"
+                            onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão?')"
+                            class="quick-strip-item logout-item w-full">
+                        <i class="ph ph-sign-out"></i><span>Sair</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Alerta de Nenhum Resultado na Busca -->
+        <div id="menuEmptySearch" class="hidden menu-section-card p-8 text-center">
+            <i class="ph ph-magnifying-glass text-3xl text-slate-300 mb-2 block"></i>
+            <p class="text-sm font-bold text-slate-700">Nenhum módulo encontrado para "<span id="menuEmptySearchTerm"></span>"</p>
+            <p class="text-xs text-slate-500 mt-1">Tente buscar por palavras como: ponto, contrato, prefeito, sign, folha, servidor, backup ou educação.</p>
+            <button type="button" onclick="limparBuscaMenu()" class="mt-3 px-4 py-1.5 rounded-full bg-[#EFF8F3] text-[#0B5D3B] text-xs font-bold hover:bg-[#DCF0E5] transition">
+                Mostrar todos os módulos
+            </button>
+        </div>
+
+        <!-- ================================================================== -->
+        <!-- GRADE PRINCIPAL DE MÓDULOS (2 COLUNAS — LAYOUT FIEL AO MODELO)     -->
+        <!-- ================================================================== -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- ================= COLUNA ESQUERDA (5/12) ================= -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+
+                <!-- 1. VISÃO GERAL -->
+                {% if has_perm('view_prefeito_panel') or has_perm('view_admin_panel') or has_perm('view_organograma') %}
+                <section class="menu-section-card p-5" data-section="visao geral">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="section-accent-bar"></span>
+                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Visão Geral</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {% if has_perm('view_prefeito_panel') %}
+                        <a href="{{ url_for('painel_prefeito') }}"
+                           class="module-tile"
+                           data-search="painel do prefeito 360 executivo gabinete bi tetos">
+                            <i class="ph ph-gauge tile-icon"></i>
+                            <span class="tile-label">Painel<br>do Prefeito</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_admin_panel') %}
+                        <a href="{{ url_for('admin_dashboard', tab='dashboard') }}"
+                           class="module-tile"
+                           data-search="dashboard painel admin indicadores graficos visao geral">
+                            <i class="ph ph-chart-line-up tile-icon"></i>
+                            <span class="tile-label">Dashboard</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_organograma') %}
+                        <a href="/organograma"
+                           class="module-tile"
+                           data-search="organograma quadro vagas cargos portarias nomeacao exoneracao">
+                            <i class="ph ph-tree-structure tile-icon"></i>
+                            <span class="tile-label">Organograma</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+                {% endif %}
+
+                <!-- 2. PONTO & FREQUÊNCIA -->
+                {% if has_perm('view_ponto') or has_perm('view_atestados') %}
+                <section class="menu-section-card p-5" data-section="ponto frequencia">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="section-accent-bar"></span>
+                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Ponto &amp; Frequência</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {% if has_perm('view_ponto') %}
+                        <a href="/admin/ponto"
+                           class="module-tile"
+                           data-search="auditoria de ponto batidas registro frequencia gps">
+                            <i class="ph ph-fingerprint tile-icon"></i>
+                            <span class="tile-label">Auditoria<br>de Ponto</span>
+                        </a>
+
+                        <button type="button"
+                                onclick="abrirModalSelecionarEscola()"
+                                class="module-tile"
+                                data-search="frequencia por unidade escola ubs espelho de ponto">
+                            <i class="ph ph-calendar-check tile-icon"></i>
+                            <span class="tile-label">Frequência<br>por Unidade</span>
+                        </button>
+
+                        <a href="{{ url_for('unidades_ponto') }}"
+                           class="module-tile"
+                           data-search="unidades de ponto locais geofencing coordenadas link token">
+                            <i class="ph ph-map-pin tile-icon"></i>
+                            <span class="tile-label">Unidades<br>de Ponto</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_atestados') %}
+                        <a href="/admin/atestados"
+                           class="module-tile"
+                           data-search="atestados medicos justificativas faltas ocr cid crm">
+                            {% if atestados_pendentes_count > 0 %}
+                            <span class="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                                {{ atestados_pendentes_count }}
+                            </span>
+                            {% endif %}
+                            <i class="ph ph-plus-circle tile-icon"></i>
+                            <span class="tile-label">Atestados<br>Médicos</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+                {% endif %}
+
+                <!-- 3. SISTEMA -->
+                {% if has_perm('view_auditoria') or has_perm('manage_backup') or has_perm('manage_secretarias') or has_perm('manage_users') or has_perm('manage_locais') or has_perm('manage_funcoes') %}
+                <section class="menu-section-card p-5" data-section="sistema">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="section-accent-bar"></span>
+                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Sistema</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {% if has_perm('view_auditoria') %}
+                        <a href="{{ url_for('admin_dashboard', tab='auditoria') }}"
+                           class="module-tile"
+                           data-search="auditoria logs seguranca historico alteracoes forense">
+                            <i class="ph ph-shield-check tile-icon"></i>
+                            <span class="tile-label">Auditoria</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('manage_backup') %}
+                        <a href="{{ url_for('admin_backup') }}"
+                           class="module-tile"
+                           data-search="backup restauracao aes-256 copia seguranca banco">
+                            <i class="ph ph-cloud-arrow-up tile-icon"></i>
+                            <span class="tile-label">Backup &amp;<br>Restauração<br><span class="text-[10.5px] font-semibold text-[#0E663C]">(AES-256)</span></span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('manage_secretarias') or has_perm('manage_users') or has_perm('manage_locais') or has_perm('manage_funcoes') %}
+                        <a href="{{ url_for('admin_dashboard', tab='config') }}"
+                           class="module-tile"
+                           data-search="configuracoes secretarias usuarios funcoes locais padrinhos gestores">
+                            <i class="ph ph-gear tile-icon"></i>
+                            <span class="tile-label">Configurações</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+                {% endif %}
+
+            </div>
+
+            <!-- ================= COLUNA DIREITA (7/12) ================= -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+
+                <!-- 4. RELATÓRIOS & FOLHA -->
+                {% if has_perm('view_folha') or user_pode_indicadores_educacao or has_perm('view_rh') or has_perm('view_admin_panel') %}
+                <section class="menu-section-card p-5" data-section="relatorios folha">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="section-accent-bar"></span>
+                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Relatórios &amp; Folha</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                        {% if has_perm('view_folha') %}
+                        <a href="{{ url_for('folha_pagamento') }}"
+                           class="module-tile"
+                           data-search="folha de pagamento salarios remuneracao financeiro">
+                            <i class="ph ph-currency-circle-dollar tile-icon"></i>
+                            <span class="tile-label">Folha de<br>Pagamento</span>
+                        </a>
+                        {% endif %}
+
+                        {% if user_pode_indicadores_educacao %}
+                        <a href="{{ url_for('painel_indicadores_educacao') }}"
+                           class="module-tile"
+                           data-search="indicadores educacionais ideb saeb saepi escolas professores">
+                            <i class="ph ph-graduation-cap tile-icon"></i>
+                            <span class="tile-label">Indicadores<br>Educacionais</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_rh') %}
+                        <a href="{{ url_for('apoio_pedagogico') }}"
+                           class="module-tile"
+                           data-search="apoio pedagogico educacao escolas auxiliares">
+                            <i class="ph ph-book-open tile-icon"></i>
+                            <span class="tile-label">Apoio<br>Pedagógico</span>
+                        </a>
+
+                        <a href="{{ url_for('sistema') }}"
+                           class="module-tile"
+                           data-search="lista de servidores fichas lotacao cadastro">
+                            <i class="ph ph-users-three tile-icon"></i>
+                            <span class="tile-label">Lista de<br>Servidores</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_admin_panel') %}
+                        <a href="{{ url_for('admin_dashboard', tab='dados') }}"
+                           class="module-tile"
+                           data-search="base de dados tabela geral filtros excel exportar servidores">
+                            <i class="ph ph-database tile-icon"></i>
+                            <span class="tile-label">Base de<br>Dados</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+                {% endif %}
+
+                <!-- 5. GESTÃO DE PESSOAS & RH (Todos os módulos do sistema) -->
+                <section class="menu-section-card p-5" data-section="gestao de pessoas rh">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="section-accent-bar"></span>
+                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Gestão de Pessoas &amp; RH</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                        {% if has_perm('view_eleitoral') %}
+                        <a href="{{ url_for('eleitoral_estrategia') }}"
+                           class="module-tile"
+                           data-search="central eleitoral v2 locais votacao secoes mapa liderancas">
+                            <i class="ph ph-identification-card tile-icon"></i>
+                            <span class="tile-label">Central<br>Eleitoral v2</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('manage_virada_exercicio') %}
+                        <a href="{{ url_for('virada_exercicio_painel') }}"
+                           class="module-tile"
+                           data-search="virada exercicio 2027 renovacao anual contratos lote">
+                            <i class="ph ph-calendar-blank tile-icon"></i>
+                            <span class="tile-label">Virada<br>Exercício 2027</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_contratos') %}
+                        <a href="{{ url_for('pagina_contratos') }}"
+                           class="module-tile"
+                           data-search="contratos gerados administrativos aditivos extrato pdf">
+                            <i class="ph ph-file-text tile-icon"></i>
+                            <span class="tile-label">Contratos<br>Gerados</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_gestoor_sign') %}
+                        <a href="{{ url_for('gestoor_sign_painel') }}"
+                           class="module-tile"
+                           data-search="gestoor sign assinatura eletronica sms otp contrato digital">
+                            <i class="ph ph-pen-nib tile-icon"></i>
+                            <span class="tile-label">Gestoor Sign</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_solicitacoes_dados') %}
+                        <a href="{{ url_for('admin_solicitacoes_dados') }}"
+                           class="module-tile"
+                           data-search="app servidor 360 pwa solicitacoes alteracao cadastral push passkey">
+                            {% if solicitacoes_dados_pendentes_count > 0 %}
+                            <span class="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                                {{ solicitacoes_dados_pendentes_count }}
+                            </span>
+                            {% endif %}
+                            <i class="ph ph-device-mobile tile-icon"></i>
+                            <span class="tile-label">App SERVIDOR<br>360</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_rh') %}
+                        <a href="{{ url_for('gerenciar_fotos') }}"
+                           class="module-tile"
+                           data-search="estudio de fotos galeria foto 3x4 servidores">
+                            <i class="ph ph-camera tile-icon"></i>
+                            <span class="tile-label">Estúdio de<br>Fotos</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('manage_biometria') %}
+                        <a href="/admin/reconhecimento_facial"
+                           class="module-tile"
+                           data-search="reconhecimento facial biometria camera cadastro face">
+                            <i class="ph ph-scan tile-icon"></i>
+                            <span class="tile-label">Reconhecimento<br>Facial</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_rh') %}
+                        <a href="/admin/cargos_total"
+                           class="module-tile"
+                           data-search="quantitativo por cargo funcoes totais quadro pessoal">
+                            <i class="ph ph-address-book tile-icon"></i>
+                            <span class="tile-label">Quantitativo<br>por Cargo</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_rescisoes') %}
+                        <a href="/recisoes"
+                           class="module-tile"
+                           data-search="rescisao contratual desligamento baixa termo quitacao">
+                            <i class="ph ph-file-x tile-icon"></i>
+                            <span class="tile-label">Rescisão<br>Contratual</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- 6. BANNER INSTITUCIONAL (Fiel ao bloco inferior direito do modelo) -->
+                <div class="institutional-banner px-6 py-5 min-h-[146px] flex items-center justify-between gap-4">
+                    <!-- Ilustração Vetorial Estilizada (Igreja Matriz & Paisagem) -->
+                    <div class="hidden sm:flex items-end flex-shrink-0 pl-1 opacity-85">
+                        <svg width="168" height="96" viewBox="0 0 180 104" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Árvores laterais -->
+                            <circle cx="24" cy="70" r="14" fill="#A5D6BC"/>
+                            <circle cx="35" cy="76" r="11" fill="#8CC9A8"/>
+                            <rect x="23" y="80" width="3" height="16" rx="1.5" fill="#6BB38C"/>
+                            <circle cx="152" cy="73" r="12" fill="#A5D6BC"/>
+                            <circle cx="163" cy="79" r="9" fill="#8CC9A8"/>
+                            <rect x="151" y="82" width="3" height="14" rx="1.5" fill="#6BB38C"/>
+                            <!-- Torres da Igreja Matriz -->
+                            <path d="M58 96V42L70 24L82 42V96H58Z" fill="#D4EDE0" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
+                            <path d="M104 96V42L116 24L128 42V96H104Z" fill="#D4EDE0" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
+                            <!-- Corpo Central / Frontão -->
+                            <path d="M76 96V56L93 40L110 56V96H76Z" fill="#E6F5ED" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
+                            <!-- Cruzes -->
+                            <path d="M70 14V24M66.5 18H73.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M116 14V24M112.5 18H119.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M93 30V40M89.5 34H96.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
+                            <!-- Portas e Janelas em Arco -->
+                            <path d="M87 96V76C87 72.7 89.7 70 93 70C96.3 70 99 72.7 99 76V96H87Z" fill="#7CC09B"/>
+                            <circle cx="93" cy="56" r="4.5" fill="#8CC9A8"/>
+                            <rect x="66" y="48" width="8" height="13" rx="4" fill="#8CC9A8"/>
+                            <rect x="112" y="48" width="8" height="13" rx="4" fill="#8CC9A8"/>
+                            <rect x="66" y="70" width="8" height="12" rx="4" fill="#9ED3B6"/>
+                            <rect x="112" y="70" width="8" height="12" rx="4" fill="#9ED3B6"/>
+                            <!-- Base do chão -->
+                            <line x1="10" y1="96" x2="172" y2="96" stroke="#7CC09B" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+
+                    <div class="hidden sm:block h-16 w-px bg-[#B7DAC7] flex-shrink-0"></div>
+
+                    <!-- Brasão + Nome do Município + Slogan -->
+                    <div class="flex items-center gap-4 flex-1 z-10 pr-8 sm:pr-20">
+                        <img src="{{ url_for('static', filename='logo.jpg') }}"
+                             alt="Brasão {{ municipio_nome }}"
+                             class="h-16 w-16 object-contain mix-blend-multiply flex-shrink-0">
+                        <div>
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-[#0B5D3B] tracking-tight leading-tight">
+                                {{ municipio_nome }}
+                            </h3>
+                            <p class="text-xs sm:text-sm font-semibold text-slate-600 mt-1 leading-snug">
+                                Gestão inteligente.<br>Resultados para o povo.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Ondas Decorativas Verde e Amarelo no canto inferior direito -->
+                    <svg class="absolute bottom-0 right-0 w-44 sm:w-52 h-24 pointer-events-none" viewBox="0 0 220 100" fill="none" preserveAspectRatio="none">
+                        <path d="M55 100C118 96 165 62 220 12V100H55Z" fill="#F5B800" fill-opacity="0.92"/>
+                        <path d="M88 100C140 94 178 68 220 26V100H88Z" fill="#16804B"/>
+                        <path d="M128 100C165 95 194 78 220 50V100H128Z" fill="#0D6438"/>
+                    </svg>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ================================================================== -->
+        <!-- BARRA INFERIOR DE AÇÕES RÁPIDAS (igual ao rodapé do modelo anexo)  -->
+        <!-- ================================================================== -->
+        <footer class="quick-strip-bar px-2 py-2">
+            <div class="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-200/80">
+                {% if has_perm('write_rh') %}
+                <div class="px-1 py-1 md:py-0">
+                    <a href="{{ url_for('sistema') }}" class="quick-strip-item w-full">
+                        <i class="ph-fill ph-plus-circle text-[#16804B]"></i>
+                        <span>Novo Cadastro</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if has_perm('validate_cadastros') %}
+                <div class="px-1 py-1 md:py-0">
+                    <a href="{{ url_for('validar_cadastros') }}" class="quick-strip-item w-full">
+                        <i class="ph-fill ph-check-circle text-[#16804B]"></i>
+                        <span>Validar Cadastros</span>
+                        {% if pending_count > 0 %}
+                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-500 text-white">{{ pending_count }}</span>
+                        {% endif %}
+                    </a>
+                </div>
+                {% endif %}
+
+                <div class="px-1 py-1 md:py-0">
+                    <a href="{{ url_for('validar_documento') }}" class="quick-strip-item w-full">
+                        <i class="ph ph-qr-code text-[#0B5D3B]"></i>
+                        <span>Validar Documento (QR Code)</span>
+                    </a>
+                </div>
+
+                <div class="px-1 py-1 md:py-0">
+                    <button type="button"
+                            onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão?')"
+                            class="quick-strip-item logout-item w-full">
+                        <i class="ph ph-sign-out"></i>
+                        <span>Sair do Sistema</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL: SELECIONAR UNIDADE (FREQUÊNCIA POR UNIDADE)                     -->
+    <!-- ====================================================================== -->
+    <div id="modalSelecionarEscola"
+         class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-[70] backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-[#E2ECE7]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="ph ph-buildings text-xl text-[#16804B]"></i> Gestão de Frequência por Unidade
+                </h3>
+                <button type="button" onclick="fecharModalSelecionarEscola()" class="text-slate-400 hover:text-slate-800 transition">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-5 leading-relaxed">
+                Selecione a unidade de trabalho/escola para acessar o painel de assiduidade e gerar os espelhos de ponto.
+            </p>
+
+            <div>
+                <label for="select_escola_ponto" class="block text-[11px] font-bold text-slate-500 uppercase mb-2 tracking-wider">
+                    Unidade / Local de Trabalho
+                </label>
+                <select id="select_escola_ponto"
+                        class="w-full border border-slate-200 bg-[#F7FAF8] p-3 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-[#16804B]/30 focus:border-[#16804B] transition">
+                    <option value="" disabled selected>Selecione uma unidade...</option>
+                    {% for l in locais_trabalho %}
+                    <option value="{{ l.id }}">{{ l.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mt-6 flex gap-2.5">
+                <button type="button" onclick="fecharModalSelecionarEscola()"
+                        class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    Cancelar
+                </button>
+                <button type="button" onclick="acessarPainelEscola()"
+                        class="flex-1 bg-[#16804B] hover:bg-[#0F6338] text-white font-bold text-xs py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2">
+                    Acessar Painel da Unidade <i class="ph ph-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL: ALTERAR MINHA SENHA                                             -->
+    <!-- ====================================================================== -->
+    <div id="modalAlterarSenha"
+         class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-[80] backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-[#E2ECE7]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="ph ph-key text-xl text-[#16804B]"></i> Alterar Minha Senha
+                </h3>
+                <button type="button" onclick="fecharModalAlterarSenha()" class="text-slate-400 hover:text-slate-800 transition">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div id="msgSenhaFeedback" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold"></div>
+
+            <form id="formAlterarSenhaMenu" onsubmit="enviarAlteracaoSenha(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Senha Atual</label>
+                    <input type="password" id="menuSenhaAtual" required
+                           class="w-full border border-slate-200 bg-[#F7FAF8] px-3.5 py-2.5 rounded-xl text-sm outline-none focus:border-[#16804B] focus:ring-2 focus:ring-[#16804B]/20">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nova Senha (mín. 8 caracteres, letra e número)</label>
+                    <input type="password" id="menuNovaSenha" required minlength="8"
+                           class="w-full border border-slate-200 bg-[#F7FAF8] px-3.5 py-2.5 rounded-xl text-sm outline-none focus:border-[#16804B] focus:ring-2 focus:ring-[#16804B]/20">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Confirmar Nova Senha</label>
+                    <input type="password" id="menuConfirmarSenha" required minlength="8"
+                           class="w-full border border-slate-200 bg-[#F7FAF8] px-3.5 py-2.5 rounded-xl text-sm outline-none focus:border-[#16804B] focus:ring-2 focus:ring-[#16804B]/20">
+                </div>
+
+                <div class="pt-2 flex gap-2.5">
+                    <button type="button" onclick="fecharModalAlterarSenha()"
+                            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btnSalvarSenhaMenu"
+                            class="flex-1 bg-[#16804B] hover:bg-[#0F6338] text-white font-bold text-xs py-2.5 rounded-xl transition shadow-md">
+                        Salvar Nova Senha
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL: CONFIRMAÇÃO DE SAÍDA                                            -->
+    <!-- ====================================================================== -->
+    <div id="modalConfirm"
+         class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-[90] backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl border border-[#E2ECE7] text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i class="ph ph-sign-out text-2xl"></i>
+            </div>
+            <h3 id="modalConfirmTitle" class="text-base font-extrabold text-slate-900">Sair do Sistema</h3>
+            <p id="modalConfirmMessage" class="text-xs text-slate-500 mt-1.5">Tem certeza que deseja encerrar sua sessão?</p>
+            <div class="mt-6 flex gap-2.5">
+                <button type="button" onclick="document.getElementById('modalConfirm').classList.add('hidden')"
+                        class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    Cancelar
+                </button>
+                <button type="button" onclick="executeConfirmAction()"
+                        class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-sm">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL: TERMO DE RESPONSABILIDADE E SEGURANÇA (LGPD)                    -->
+    <!-- ====================================================================== -->
+    <div id="modal-lgpd-obrigatorio"
+         class="fixed inset-0 bg-black/80 {% if current_user.termo_aceito and not get_flashed_messages(category_filter=['aviso_lgpd']) %}hidden{% endif %} flex items-center justify-center z-[999999] backdrop-blur-sm p-4">
+        <div class="bg-white max-w-xl w-full rounded-2xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden border border-slate-200">
+            <div class="p-5 border-b border-slate-100 bg-[#F6FBF8] flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="ph-fill ph-shield-check text-xl text-[#16804B]"></i>
+                    <h3 class="text-base font-bold text-slate-900 m-0">
+                        Termo de Responsabilidade e Segurança (LGPD)
+                    </h3>
+                </div>
+                <button type="button" onclick="fecharModalTermoVisualizacao()" id="btn-fechar-termo-top"
+                        class="text-slate-400 hover:text-slate-700 text-lg {% if not current_user.termo_aceito %}hidden{% endif %}">
+                    <i class="ph ph-x"></i>
+                </button>
+            </div>
+
+            <div id="termo-scroll-container" class="p-6 overflow-y-auto text-sm text-slate-600 space-y-4 leading-relaxed menu-scroll">
+                <p class="mt-0"><strong>Prezado(a) operador(a),</strong></p>
+                <p>Você está acessando uma área restrita contendo dados pessoais de servidores públicos municipais. Lembramos que o uso de suas credenciais é pessoal, intransmissível e todas as ações realizadas nesta plataforma são monitoradas e registradas em nosso log de auditoria interna.</p>
+
+                <div class="bg-amber-50 border-l-4 border-amber-500 p-4 my-4 rounded-r-xl">
+                    <p class="m-0 text-amber-800 font-bold">COMUNICADO IMPORTANTE:</p>
+                    <p class="mt-1.5 mb-0 text-amber-700 font-medium">Para garantir a exatidão da folha de pagamento e dos relatórios de frequência deste mês, solicitamos que revise as fichas pendentes de validação no painel administrativo.</p>
+                </div>
+
+                <p>Certifique-se também de vincular corretamente os servidores às suas respectivas unidades físicas para evitar bloqueios no registro de ponto via <em>geofencing</em>.</p>
+                <p class="mb-0">Lembre-se sempre de encerrar sua sessão ao se afastar do dispositivo para evitar acessos não autorizados por terceiros.</p>
+
+                {% if current_user.termo_aceito %}
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mt-4 text-xs text-emerald-800 flex items-center gap-2">
+                    <i class="ph ph-shield-check text-lg text-emerald-600"></i>
+                    <div>
+                        <strong>Termo Assinado:</strong> Aceito por <strong>{{ current_user.username }}</strong> em {{ current_user.termo_aceito_em.strftime('%d/%m/%Y às %H:%M') if current_user.termo_aceito_em else '' }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="p-4 border-t border-slate-100 flex justify-end gap-3 bg-slate-50 flex-shrink-0">
+                <button type="button" id="btn-fechar-termo-read" onclick="fecharModalTermoVisualizacao()"
+                        class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm py-2.5 px-5 rounded-xl transition {% if not current_user.termo_aceito %}hidden{% endif %}">
+                    Fechar
+                </button>
+                <button id="btn-confirmar-leitura"
+                        {% if current_user.termo_aceito %}style="display:none;"{% else %}disabled{% endif %}
+                        class="bg-[#16804B] hover:bg-[#0F6338] text-white font-semibold text-sm py-2.5 px-5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    Role o termo até o fim (0%)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== BUSCA EM TEMPO REAL NOS MÓDULOS =====
+        function normalizarTexto(str) {
+            return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+
+        function filtrarMenuPrincipal(rawQuery) {
+            const q = normalizarTexto(rawQuery);
+            const clearBtn = document.getElementById('btnClearSearch');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+            const sections = document.querySelectorAll('section[data-section]');
+            let totalVisible = 0;
+
+            sections.forEach(sec => {
+                const tiles = sec.querySelectorAll('.module-tile');
+                let secVisible = 0;
+                const secKeywords = normalizarTexto(sec.getAttribute('data-section'));
+
+                tiles.forEach(tile => {
+                    const label = normalizarTexto(tile.innerText);
+                    const meta = normalizarTexto(tile.getAttribute('data-search'));
+                    const match = !q || label.includes(q) || meta.includes(q) || secKeywords.includes(q);
+                    tile.classList.toggle('hidden', !match);
+                    if (match) {
+                        secVisible++;
+                        totalVisible++;
+                    }
+                });
+
+                sec.classList.toggle('hidden', secVisible === 0);
+            });
+
+            const emptyBox = document.getElementById('menuEmptySearch');
+            const emptyTerm = document.getElementById('menuEmptySearchTerm');
+            if (emptyBox && emptyTerm) {
+                emptyTerm.textContent = rawQuery.trim();
+                emptyBox.classList.toggle('hidden', totalVisible > 0 || !q);
+            }
+        }
+
+        function limparBuscaMenu() {
+            const input = document.getElementById('globalMenuSearch');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            filtrarMenuPrincipal('');
+        }
+
+        function handleSearchKeydown(e) {
+            if (e.key === 'Escape') {
+                limparBuscaMenu();
+            } else if (e.key === 'Enter') {
+                const firstVisible = document.querySelector('section[data-section]:not(.hidden) .module-tile:not(.hidden)');
+                if (firstVisible) {
+                    firstVisible.click();
+                }
+            }
+        }
+
+        // Atalho "/" para focar na busca
+        document.addEventListener('keydown', function (e) {
+            if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
+                e.preventDefault();
+                const input = document.getElementById('globalMenuSearch');
+                if (input) input.focus();
+            }
+        });
+
+        // ===== DROPDOWNS =====
+        function toggleDropdown(openId, closeId) {
+            const closeEl = document.getElementById(closeId);
+            if (closeEl) closeEl.classList.add('hidden');
+            const openEl = document.getElementById(openId);
+            if (openEl) openEl.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#dropdownNotifMenu') && !e.target.closest('#btnNotifMenu')) {
+                const d1 = document.getElementById('dropdownNotifMenu');
+                if (d1) d1.classList.add('hidden');
+            }
+            if (!e.target.closest('#dropdownUserMenu') && !e.target.closest('button[onclick*="dropdownUserMenu"]')) {
+                const d2 = document.getElementById('dropdownUserMenu');
+                if (d2) d2.classList.add('hidden');
+            }
+        });
+
+        // ===== MODAL FREQUÊNCIA POR UNIDADE =====
+        function abrirModalSelecionarEscola() {
+            document.getElementById('modalSelecionarEscola').classList.remove('hidden');
+        }
+        function fecharModalSelecionarEscola() {
+            document.getElementById('modalSelecionarEscola').classList.add('hidden');
+        }
+        function acessarPainelEscola() {
+            const select = document.getElementById('select_escola_ponto');
+            if (!select || !select.value) {
+                alert('Por favor, selecione uma unidade primeiro.');
+                return;
+            }
+            window.location.href = `/admin/ponto/escola/${select.value}`;
+        }
+
+        // ===== MODAL CONFIRMAÇÃO =====
+        let confirmUrl = '';
+        function confirmAction(url, title, msg) {
+            confirmUrl = url;
+            document.getElementById('modalConfirmTitle').innerText = title;
+            document.getElementById('modalConfirmMessage').innerText = msg;
+            document.getElementById('modalConfirm').classList.remove('hidden');
+        }
+        function executeConfirmAction() {
+            if (confirmUrl) window.location.href = confirmUrl;
+        }
+
+        // ===== MODAL ALTERAR SENHA =====
+        function abrirModalAlterarSenha() {
+            const d = document.getElementById('dropdownUserMenu');
+            if (d) d.classList.add('hidden');
+            document.getElementById('msgSenhaFeedback').classList.add('hidden');
+            document.getElementById('formAlterarSenhaMenu').reset();
+            document.getElementById('modalAlterarSenha').classList.remove('hidden');
+        }
+        function fecharModalAlterarSenha() {
+            document.getElementById('modalAlterarSenha').classList.add('hidden');
+        }
+        function enviarAlteracaoSenha(e) {
+            e.preventDefault();
+            const feedback = document.getElementById('msgSenhaFeedback');
+            const btn = document.getElementById('btnSalvarSenhaMenu');
+            const senhaAtual = document.getElementById('menuSenhaAtual').value;
+            const novaSenha = document.getElementById('menuNovaSenha').value;
+            const confirmar = document.getElementById('menuConfirmarSenha').value;
+
+            if (novaSenha !== confirmar) {
+                feedback.className = 'mb-4 p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                feedback.innerText = 'A nova senha e a confirmação não conferem.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'Salvando...';
+
+            fetch('/api/alterar_minha_senha', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    senha_atual: senhaAtual,
+                    nova_senha: novaSenha,
+                    confirmar_senha: confirmar
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    feedback.className = 'mb-4 p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                    feedback.innerText = data.message || 'Senha alterada com sucesso!';
+                    document.getElementById('formAlterarSenhaMenu').reset();
+                    setTimeout(fecharModalAlterarSenha, 1300);
+                } else {
+                    feedback.className = 'mb-4 p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                    feedback.innerText = data.message || 'Erro ao alterar senha.';
+                }
+            })
+            .catch(() => {
+                feedback.className = 'mb-4 p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                feedback.innerText = 'Erro de conexão com o servidor.';
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerText = 'Salvar Nova Senha';
+            });
+        }
+
+        // ===== MODAL TERMO LGPD =====
+        function abrirModalTermoVisualizacao() {
+            const d = document.getElementById('dropdownUserMenu');
+            if (d) d.classList.add('hidden');
+            const modal = document.getElementById('modal-lgpd-obrigatorio');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+        }
+        function fecharModalTermoVisualizacao() {
+            const modal = document.getElementById('modal-lgpd-obrigatorio');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const container = document.getElementById('termo-scroll-container');
+            const botao = document.getElementById('btn-confirmar-leitura');
+            const modal = document.getElementById('modal-lgpd-obrigatorio');
+
+            if (container && botao && modal) {
+                function verificarScroll() {
+                    if (botao.style.display === 'none') return;
+                    const alturaTotal = container.scrollHeight - container.clientHeight;
+                    if (alturaTotal <= 0) {
+                        botao.disabled = false;
+                        botao.innerText = 'Li e estou de acordo';
+                        return;
+                    }
+                    const pct = Math.min(Math.round((container.scrollTop / alturaTotal) * 100), 100);
+                    if (pct < 95) {
+                        botao.disabled = true;
+                        botao.innerText = `Role o termo até o fim (${pct}%)`;
+                    } else {
+                        botao.disabled = false;
+                        botao.innerText = 'Li e estou de acordo';
+                    }
+                }
+                container.addEventListener('scroll', verificarScroll);
+                setTimeout(verificarScroll, 300);
+
+                botao.addEventListener('click', function () {
+                    botao.disabled = true;
+                    botao.innerText = 'Registrando assinatura...';
+                    fetch('/api/aceitar_termo', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            modal.classList.add('hidden');
+                            modal.style.display = 'none';
+                            botao.style.display = 'none';
+                            const btnTop = document.getElementById('btn-fechar-termo-top');
+                            const btnRead = document.getElementById('btn-fechar-termo-read');
+                            if (btnTop) btnTop.classList.remove('hidden');
+                            if (btnRead) btnRead.classList.remove('hidden');
+                        } else {
+                            alert('Erro ao salvar aceite: ' + (data.message || 'tente novamente'));
+                            botao.disabled = false;
+                            botao.innerText = 'Li e estou de acordo';
+                        }
+                    })
+                    .catch(() => {
+                        alert('Erro de conexão ao confirmar o termo.');
+                        botao.disabled = false;
+                        botao.innerText = 'Li e estou de acordo';
+                    });
+                });
+            }
+        });
+    </script>
+    <script src="{{ url_for('static', filename='js/inactivity.js') }}"></script>
+</body>
+</html>

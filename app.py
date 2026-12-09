@@ -1536,6 +1536,88 @@ def index():
     return redirect(url_for("login"))
 
 
+@app.route("/menu")
+@login_required
+def menu_principal():
+    """Página Central de Menu (Hub Visual) exibida logo após o login."""
+    # Locais de trabalho (escopados por secretaria/município) para o modal "Frequência por Unidade"
+    locais_trabalho = []
+    if security.has_permission(current_user, "view_ponto"):
+        try:
+            locais_trabalho = (
+                security.scope_query(LocalTrabalho.query, LocalTrabalho, current_user)
+                .order_by(LocalTrabalho.nome)
+                .all()
+            )
+        except Exception:
+            locais_trabalho = []
+
+    # Contadores de pendências em tempo real para badges e sino de notificações
+    atestados_pendentes_count = 0
+    if security.has_permission(current_user, "view_atestados"):
+        try:
+            atest_q = JustificativaFalta.query.filter_by(status="PENDENTE")
+            if not security.has_global_scope(current_user) and current_user.secretaria_id:
+                atest_q = atest_q.join(Funcionario).filter(
+                    Funcionario.secretaria_id == current_user.secretaria_id
+                )
+            atestados_pendentes_count = atest_q.count()
+        except Exception:
+            atestados_pendentes_count = 0
+
+    solicitacoes_dados_pendentes_count = 0
+    if security.has_permission(current_user, "view_solicitacoes_dados"):
+        try:
+            sol_q = SolicitacaoAlteracaoCadastral.query.filter_by(status="PENDENTE")
+            if not security.has_global_scope(current_user) and current_user.secretaria_id:
+                sol_q = sol_q.filter(
+                    SolicitacaoAlteracaoCadastral.secretaria_id == current_user.secretaria_id
+                )
+            solicitacoes_dados_pendentes_count = sol_q.count()
+        except Exception:
+            solicitacoes_dados_pendentes_count = 0
+
+    # Dados do Município (dinâmico, com fallback para Valença do Piauí)
+    municipio_nome = "Valença do Piauí"
+    municipio_uf = "PI"
+    try:
+        mun_id = security.get_user_municipio_id(current_user)
+        mun = db.session.get(Municipio, mun_id) if mun_id else Municipio.query.first()
+        if mun and (mun.nome or "").strip():
+            municipio_nome = mun.nome.strip()
+        if mun and (mun.uf or "").strip():
+            municipio_uf = mun.uf.strip()
+    except Exception:
+        pass
+
+    nome_usuario = (
+        (current_user.nome_completo or "").strip()
+        or (current_user.username or "Usuário").strip()
+    )
+    iniciais_usuario = "".join(
+        parte[0].upper() for parte in nome_usuario.split()[:2] if parte
+    ) or "US"
+
+    secretaria_nome = ""
+    try:
+        if getattr(current_user, "secretaria", None) and current_user.secretaria.nome:
+            secretaria_nome = current_user.secretaria.nome
+    except Exception:
+        secretaria_nome = ""
+
+    return render_template(
+        "menu_principal.html",
+        locais_trabalho=locais_trabalho,
+        atestados_pendentes_count=atestados_pendentes_count,
+        solicitacoes_dados_pendentes_count=solicitacoes_dados_pendentes_count,
+        municipio_nome=municipio_nome,
+        municipio_uf=municipio_uf,
+        nome_usuario=nome_usuario,
+        iniciais_usuario=iniciais_usuario,
+        secretaria_nome=secretaria_nome,
+    )
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
