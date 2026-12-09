@@ -15,27 +15,57 @@
             color: #1E293B;
         }
 
+        /* Modo Tela Cheia Sem Rolagem em Notebooks e Monitores (>= 1024x580) */
+        @media (min-width: 1024px) and (min-height: 580px) {
+            html, body {
+                height: 100vh;
+                overflow: hidden;
+            }
+            .menu-shell {
+                height: 100vh;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .menu-main {
+                flex: 1 1 0%;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .menu-bento-grid {
+                flex: 1 1 0%;
+                min-height: 0;
+            }
+            .menu-col {
+                height: 100%;
+                min-height: 0;
+            }
+        }
+
         .menu-header {
             background: #FFFFFF;
             border-bottom: 2.5px solid #16804B;
-            box-shadow: 0 2px 12px rgba(11, 77, 50, 0.05);
+            box-shadow: 0 2px 10px rgba(11, 77, 50, 0.05);
+            flex-shrink: 0;
         }
 
         .menu-section-card {
             background: #FFFFFF;
             border: 1px solid #E6EFEA;
-            border-radius: 18px;
-            box-shadow: 0 2px 10px rgba(15, 45, 30, 0.035);
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(15, 45, 30, 0.035);
             transition: box-shadow 0.2s ease;
         }
 
         .menu-section-card:hover {
-            box-shadow: 0 6px 20px rgba(15, 45, 30, 0.06);
+            box-shadow: 0 6px 18px rgba(15, 45, 30, 0.06);
         }
 
         .section-accent-bar {
             width: 4px;
-            height: 20px;
+            height: 17px;
             border-radius: 999px;
             background: linear-gradient(180deg, #16804B 0%, #0E6037 100%);
             flex-shrink: 0;
@@ -48,23 +78,30 @@
             align-items: center;
             justify-content: center;
             text-align: center;
-            gap: 10px;
-            min-height: 112px;
-            padding: 16px 10px;
-            border-radius: 16px;
+            gap: 5px;
+            min-height: 64px;
+            height: 100%;
+            padding: 8px 6px;
+            border-radius: 14px;
             background: #EFF8F3;
             border: 1px solid #E3F2EA;
             color: #1E293B;
             text-decoration: none;
-            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
             cursor: pointer;
+        }
+
+        .module-tile.tile-compact {
+            min-height: 54px;
+            padding: 6px 5px;
+            gap: 4px;
         }
 
         .module-tile:hover {
             background: #E2F4EA;
             border-color: #A8DAC0;
             transform: translateY(-2px);
-            box-shadow: 0 8px 18px rgba(16, 120, 70, 0.11);
+            box-shadow: 0 6px 14px rgba(16, 120, 70, 0.11);
         }
 
         .module-tile:active {
@@ -72,10 +109,14 @@
         }
 
         .module-tile .tile-icon {
-            font-size: 30px;
+            font-size: 24px;
             color: #0B5233;
             line-height: 1;
-            transition: transform 0.18s ease, color 0.18s ease;
+            transition: transform 0.16s ease, color 0.16s ease;
+        }
+
+        .module-tile.tile-compact .tile-icon {
+            font-size: 22px;
         }
 
         .module-tile:hover .tile-icon {
@@ -84,35 +125,43 @@
         }
 
         .module-tile .tile-label {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
-            line-height: 1.25;
+            line-height: 1.2;
             color: #1E293B;
+        }
+
+        @media (min-height: 820px) and (min-width: 1280px) {
+            .module-tile .tile-icon { font-size: 28px; }
+            .module-tile.tile-compact .tile-icon { font-size: 25px; }
+            .module-tile .tile-label { font-size: 12px; }
+            .module-tile { gap: 8px; padding: 14px 10px; }
         }
 
         .quick-strip-bar {
             background: #FFFFFF;
             border: 1px solid #E6EFEA;
-            border-radius: 16px;
-            box-shadow: 0 2px 8px rgba(15, 45, 30, 0.03);
+            border-radius: 14px;
+            box-shadow: 0 1px 6px rgba(15, 45, 30, 0.03);
+            flex-shrink: 0;
         }
 
         .quick-strip-item {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 11px 14px;
-            font-size: 12.5px;
+            gap: 7px;
+            padding: 7px 10px;
+            font-size: 12px;
             font-weight: 600;
             color: #24332C;
-            border-radius: 12px;
-            transition: all 0.16s ease;
+            border-radius: 10px;
+            transition: all 0.15s ease;
             white-space: nowrap;
         }
 
         .quick-strip-item i {
-            font-size: 18px;
+            font-size: 16px;
             color: #0E663C;
         }
 
@@ -133,10 +182,10 @@
         .institutional-banner {
             position: relative;
             overflow: hidden;
-            border-radius: 18px;
+            border-radius: 16px;
             border: 1px solid #D9ECE2;
             background: linear-gradient(112deg, #DFF2E8 0%, #EDF8F2 50%, #FFFFFF 100%);
-            box-shadow: 0 2px 10px rgba(15, 45, 30, 0.04);
+            box-shadow: 0 2px 8px rgba(15, 45, 30, 0.04);
         }
 
         .menu-scroll::-webkit-scrollbar {
@@ -148,46 +197,46 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="menu-shell">
 
     {% set total_notificacoes = (pending_count or 0) + (atestados_pendentes_count or 0) + (solicitacoes_dados_pendentes_count or 0) %}
 
     <!-- ====================================================================== -->
-    <!-- CABEÇALHO SUPERIOR INSTITUCIONAL                                       -->
+    <!-- CABEÇALHO SUPERIOR INSTITUCIONAL (COMPACTO)                            -->
     <!-- ====================================================================== -->
     <header class="menu-header sticky top-0 z-40">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
 
             <!-- Identidade Prefeitura + Marca GESTOOR 360 -->
-            <div class="flex items-center gap-4 sm:gap-5">
-                <a href="{{ url_for('menu_principal') }}" class="flex items-center gap-3 group">
+            <div class="flex items-center gap-3.5 sm:gap-4">
+                <a href="{{ url_for('menu_principal') }}" class="flex items-center gap-2.5 group">
                     <img src="{{ url_for('static', filename='logo.jpg') }}"
                          alt="Brasão {{ municipio_nome }}"
-                         class="h-11 w-11 object-contain mix-blend-multiply flex-shrink-0 transition-transform group-hover:scale-105">
+                         class="h-9 w-9 object-contain mix-blend-multiply flex-shrink-0 transition-transform group-hover:scale-105">
                     <div class="leading-tight">
-                        <p class="text-[11px] font-medium text-slate-600 tracking-tight">Prefeitura Municipal de</p>
-                        <h1 class="text-base sm:text-lg font-extrabold text-[#0B5D3B] tracking-tight leading-none mt-0.5">
+                        <p class="text-[10px] font-medium text-slate-600 tracking-tight">Prefeitura Municipal de</p>
+                        <h1 class="text-sm sm:text-base font-extrabold text-[#0B5D3B] tracking-tight leading-none mt-0.5">
                             {{ municipio_nome }}
                         </h1>
                     </div>
                 </a>
 
-                <div class="hidden sm:block h-10 w-px bg-slate-200"></div>
+                <div class="hidden sm:block h-8 w-px bg-slate-200"></div>
 
                 <!-- Marca GESTOOR 360 -->
                 <div class="hidden md:flex flex-col items-start leading-none">
-                    <div class="flex items-center gap-1.5 relative">
+                    <div class="flex items-center gap-1 relative">
                         <img src="{{ url_for('static', filename='logo.png') }}"
                              alt="Gestoor"
-                             class="h-6 w-auto object-contain">
-                        <span class="relative inline-flex items-center text-[21px] font-extrabold italic tracking-tight text-[#16804B] leading-none">
+                             class="h-5 w-auto object-contain">
+                        <span class="relative inline-flex items-center text-[18px] font-extrabold italic tracking-tight text-[#16804B] leading-none">
                             360
-                            <svg class="absolute -top-2 -right-3 w-7 h-5 pointer-events-none" viewBox="0 0 36 22" fill="none">
+                            <svg class="absolute -top-2 -right-2.5 w-6 h-4 pointer-events-none" viewBox="0 0 36 22" fill="none">
                                 <path d="M2 5C14 0.5 29 3 32 14" stroke="#F5B800" stroke-width="3.2" stroke-linecap="round"/>
                             </svg>
                         </span>
                     </div>
-                    <p class="text-[10px] font-semibold text-[#0E6037]/85 mt-1 tracking-tight">
+                    <p class="text-[9.5px] font-semibold text-[#0E6037]/85 mt-0.5 tracking-tight">
                         A tecnologia a favor da gestão pública
                     </p>
                 </div>
@@ -196,37 +245,37 @@
             <!-- Barra de Busca Central -->
             <div class="order-3 lg:order-2 w-full lg:w-auto lg:flex-1 lg:max-w-md">
                 <div class="relative">
-                    <i class="ph ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-lg pointer-events-none"></i>
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-base pointer-events-none"></i>
                     <input type="text"
                            id="globalMenuSearch"
                            autocomplete="off"
                            oninput="filtrarMenuPrincipal(this.value)"
                            onkeydown="handleSearchKeydown(event)"
                            placeholder="Pesquisar no sistema..."
-                           class="w-full pl-11 pr-10 py-2.5 text-sm font-medium bg-[#EFF3F1] text-slate-800 placeholder-slate-500 rounded-full border border-transparent focus:bg-white focus:border-[#16804B]/40 focus:ring-2 focus:ring-[#16804B]/20 outline-none transition">
+                           class="w-full pl-10 pr-9 py-1.5 text-xs sm:text-[13px] font-medium bg-[#EFF3F1] text-slate-800 placeholder-slate-500 rounded-full border border-transparent focus:bg-white focus:border-[#16804B]/40 focus:ring-2 focus:ring-[#16804B]/20 outline-none transition">
                     <button type="button"
                             id="btnClearSearch"
                             onclick="limparBuscaMenu()"
-                            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
                             title="Limpar pesquisa">
-                        <i class="ph ph-x-circle text-base"></i>
+                        <i class="ph ph-x-circle text-sm"></i>
                     </button>
                 </div>
             </div>
 
             <!-- Notificações + Perfil do Usuário -->
-            <div class="order-2 lg:order-3 flex items-center gap-3 sm:gap-4">
+            <div class="order-2 lg:order-3 flex items-center gap-3">
 
                 <!-- Sino de Notificações -->
                 <div class="relative">
                     <button type="button"
                             id="btnNotifMenu"
                             onclick="toggleDropdown('dropdownNotifMenu', 'dropdownUserMenu')"
-                            class="relative p-2.5 rounded-full text-slate-700 hover:bg-[#EFF8F3] hover:text-[#0B5D3B] transition"
+                            class="relative p-2 rounded-full text-slate-700 hover:bg-[#EFF8F3] hover:text-[#0B5D3B] transition"
                             title="Notificações e Pendências">
-                        <i class="ph ph-bell text-[22px]"></i>
+                        <i class="ph ph-bell text-[20px]"></i>
                         {% if total_notificacoes > 0 %}
-                        <span class="absolute top-1 right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                        <span class="absolute -top-0.5 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-extrabold flex items-center justify-center ring-2 ring-white shadow-sm">
                             {{ total_notificacoes if total_notificacoes < 100 else '99+' }}
                         </span>
                         {% endif %}
@@ -306,15 +355,15 @@
                 <div class="relative">
                     <button type="button"
                             onclick="toggleDropdown('dropdownUserMenu', 'dropdownNotifMenu')"
-                            class="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-[#EFF8F3] transition">
-                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white font-extrabold text-sm flex items-center justify-center shadow-sm ring-2 ring-[#D5EDE0]">
+                            class="flex items-center gap-2 pl-1 pr-2 py-0.5 rounded-full hover:bg-[#EFF8F3] transition">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white font-extrabold text-xs flex items-center justify-center shadow-sm ring-2 ring-[#D5EDE0]">
                             {{ iniciais_usuario }}
                         </div>
                         <div class="text-left hidden sm:block leading-tight">
-                            <p class="text-[13px] font-bold text-slate-900 max-w-[160px] truncate">{{ nome_usuario }}</p>
-                            <p class="text-[11px] font-medium text-slate-500 max-w-[160px] truncate">{{ user_role_label }}</p>
+                            <p class="text-xs font-bold text-slate-900 max-w-[150px] truncate">{{ nome_usuario }}</p>
+                            <p class="text-[10px] font-medium text-slate-500 max-w-[150px] truncate">{{ user_role_label }}</p>
                         </div>
-                        <i class="ph ph-caret-down text-slate-500 text-sm"></i>
+                        <i class="ph ph-caret-down text-slate-500 text-xs"></i>
                     </button>
 
                     <div id="dropdownUserMenu"
@@ -350,31 +399,38 @@
     </header>
 
     <!-- ====================================================================== -->
-    <!-- CONTEÚDO PRINCIPAL                                                     -->
+    <!-- CONTEÚDO PRINCIPAL (100% VISÍVEL EM TELA ÚNICA NO DESKTOP)             -->
     <!-- ====================================================================== -->
-    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+    <main class="menu-main max-w-[1460px] w-full mx-auto px-4 sm:px-6 py-2.5 gap-2.5">
 
         <!-- Mensagens Flash (exceto aviso_lgpd que abre modal) -->
         {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-        <div class="space-y-2">
-            {% for category, message in messages %}
-                {% if category != 'aviso_lgpd' %}
-                <div class="px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5 border shadow-sm
-                    {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
-                    {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
-                    {% else %}bg-rose-50 text-rose-800 border-rose-200{% endif %}">
+        {% set visible_msgs = [] %}
+        {% for category, message in messages %}
+            {% if category != 'aviso_lgpd' %}
+                {% set _ = visible_msgs.append((category, message)) %}
+            {% endif %}
+        {% endfor %}
+        {% if visible_msgs %}
+        <div class="space-y-1.5 flex-shrink-0">
+            {% for category, message in visible_msgs %}
+            <div class="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border shadow-sm
+                {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
+                {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+                {% else %}bg-rose-50 text-rose-800 border-rose-200{% endif %}">
+                <div class="flex items-center gap-2">
                     <i class="ph {% if category == 'success' %}ph-check-circle{% elif category == 'warning' %}ph-warning{% else %}ph-warning-circle{% endif %} text-base"></i>
                     <span>{{ message }}</span>
                 </div>
-                {% endif %}
+                <button type="button" onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100"><i class="ph ph-x text-sm"></i></button>
+            </div>
             {% endfor %}
         </div>
         {% endif %}
         {% endwith %}
 
-        <!-- BARRA SUPERIOR DE ATALHOS RÁPIDOS (igual ao modelo anexo) -->
-        <nav aria-label="Atalhos rápidos" class="quick-strip-bar px-2 py-1.5 overflow-x-auto">
+        <!-- BARRA SUPERIOR DE ATALHOS RÁPIDOS -->
+        <nav aria-label="Atalhos rápidos" class="quick-strip-bar px-1.5 py-1 overflow-x-auto">
             <div class="flex items-center justify-between min-w-max divide-x divide-slate-200/80">
                 {% if has_perm('view_prefeito_panel') %}
                 <div class="flex-1 flex justify-center px-1">
@@ -413,7 +469,7 @@
                     <a href="/admin/atestados" class="quick-strip-item w-full">
                         <i class="ph ph-heartbeat"></i><span>Atestados</span>
                         {% if atestados_pendentes_count > 0 %}
-                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white">{{ atestados_pendentes_count }}</span>
+                        <span class="px-1.5 py-0.5 text-[9.5px] font-extrabold rounded-full bg-rose-500 text-white leading-none">{{ atestados_pendentes_count }}</span>
                         {% endif %}
                     </a>
                 </div>
@@ -438,32 +494,32 @@
         </nav>
 
         <!-- Alerta de Nenhum Resultado na Busca -->
-        <div id="menuEmptySearch" class="hidden menu-section-card p-8 text-center">
-            <i class="ph ph-magnifying-glass text-3xl text-slate-300 mb-2 block"></i>
+        <div id="menuEmptySearch" class="hidden menu-section-card p-6 text-center flex-shrink-0">
+            <i class="ph ph-magnifying-glass text-3xl text-slate-300 mb-1.5 block"></i>
             <p class="text-sm font-bold text-slate-700">Nenhum módulo encontrado para "<span id="menuEmptySearchTerm"></span>"</p>
-            <p class="text-xs text-slate-500 mt-1">Tente buscar por palavras como: ponto, contrato, prefeito, sign, folha, servidor, backup ou educação.</p>
-            <button type="button" onclick="limparBuscaMenu()" class="mt-3 px-4 py-1.5 rounded-full bg-[#EFF8F3] text-[#0B5D3B] text-xs font-bold hover:bg-[#DCF0E5] transition">
+            <p class="text-xs text-slate-500 mt-1">Tente buscar por: ponto, contrato, prefeito, sign, folha, servidor, backup ou educação.</p>
+            <button type="button" onclick="limparBuscaMenu()" class="mt-2.5 px-4 py-1.5 rounded-full bg-[#EFF8F3] text-[#0B5D3B] text-xs font-bold hover:bg-[#DCF0E5] transition">
                 Mostrar todos os módulos
             </button>
         </div>
 
         <!-- ================================================================== -->
-        <!-- GRADE PRINCIPAL DE MÓDULOS (2 COLUNAS — LAYOUT FIEL AO MODELO)     -->
+        <!-- GRADE PRINCIPAL DE MÓDULOS (2 COLUNAS COMPACTAS SEM ROLAGEM)       -->
         <!-- ================================================================== -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="menu-bento-grid grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
 
             <!-- ================= COLUNA ESQUERDA (5/12) ================= -->
-            <div class="lg:col-span-5 flex flex-col gap-4">
+            <div class="menu-col lg:col-span-5 flex flex-col gap-2.5">
 
                 <!-- 1. VISÃO GERAL -->
                 {% if has_perm('view_prefeito_panel') or has_perm('view_admin_panel') or has_perm('view_organograma') %}
-                <section class="menu-section-card p-5" data-section="visao geral">
-                    <div class="flex items-center gap-2.5 mb-4">
+                <section class="menu-section-card p-3.5 flex-1 flex flex-col min-h-0" data-section="visao geral">
+                    <div class="flex items-center gap-2 mb-2.5 flex-shrink-0">
                         <span class="section-accent-bar"></span>
-                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Visão Geral</h2>
+                        <h2 class="text-[13.5px] font-extrabold text-slate-900 tracking-tight">Visão Geral</h2>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 flex-1">
                         {% if has_perm('view_prefeito_panel') %}
                         <a href="{{ url_for('painel_prefeito') }}"
                            class="module-tile"
@@ -496,13 +552,13 @@
 
                 <!-- 2. PONTO & FREQUÊNCIA -->
                 {% if has_perm('view_ponto') or has_perm('view_atestados') %}
-                <section class="menu-section-card p-5" data-section="ponto frequencia">
-                    <div class="flex items-center gap-2.5 mb-4">
+                <section class="menu-section-card p-3.5 flex-1 flex flex-col min-h-0" data-section="ponto frequencia">
+                    <div class="flex items-center gap-2 mb-2.5 flex-shrink-0">
                         <span class="section-accent-bar"></span>
-                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Ponto &amp; Frequência</h2>
+                        <h2 class="text-[13.5px] font-extrabold text-slate-900 tracking-tight">Ponto &amp; Frequência</h2>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1">
                         {% if has_perm('view_ponto') %}
                         <a href="/admin/ponto"
                            class="module-tile"
@@ -532,7 +588,7 @@
                            class="module-tile"
                            data-search="atestados medicos justificativas faltas ocr cid crm">
                             {% if atestados_pendentes_count > 0 %}
-                            <span class="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                            <span class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-extrabold flex items-center justify-center shadow-sm">
                                 {{ atestados_pendentes_count }}
                             </span>
                             {% endif %}
@@ -546,13 +602,13 @@
 
                 <!-- 3. SISTEMA -->
                 {% if has_perm('view_auditoria') or has_perm('manage_backup') or has_perm('manage_secretarias') or has_perm('manage_users') or has_perm('manage_locais') or has_perm('manage_funcoes') %}
-                <section class="menu-section-card p-5" data-section="sistema">
-                    <div class="flex items-center gap-2.5 mb-4">
+                <section class="menu-section-card p-3.5 flex-1 flex flex-col min-h-0" data-section="sistema">
+                    <div class="flex items-center gap-2 mb-2.5 flex-shrink-0">
                         <span class="section-accent-bar"></span>
-                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Sistema</h2>
+                        <h2 class="text-[13.5px] font-extrabold text-slate-900 tracking-tight">Sistema</h2>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 flex-1">
                         {% if has_perm('view_auditoria') %}
                         <a href="{{ url_for('admin_dashboard', tab='auditoria') }}"
                            class="module-tile"
@@ -567,7 +623,7 @@
                            class="module-tile"
                            data-search="backup restauracao aes-256 copia seguranca banco">
                             <i class="ph ph-cloud-arrow-up tile-icon"></i>
-                            <span class="tile-label">Backup &amp;<br>Restauração<br><span class="text-[10.5px] font-semibold text-[#0E663C]">(AES-256)</span></span>
+                            <span class="tile-label">Backup &amp; Restauração<br><span class="text-[10px] font-semibold text-[#0E663C]">(AES-256)</span></span>
                         </a>
                         {% endif %}
 
@@ -586,17 +642,17 @@
             </div>
 
             <!-- ================= COLUNA DIREITA (7/12) ================= -->
-            <div class="lg:col-span-7 flex flex-col gap-4">
+            <div class="menu-col lg:col-span-7 flex flex-col gap-2.5">
 
                 <!-- 4. RELATÓRIOS & FOLHA -->
                 {% if has_perm('view_folha') or user_pode_indicadores_educacao or has_perm('view_rh') or has_perm('view_admin_panel') %}
-                <section class="menu-section-card p-5" data-section="relatorios folha">
-                    <div class="flex items-center gap-2.5 mb-4">
+                <section class="menu-section-card p-3.5 flex-[1.05] flex flex-col min-h-0" data-section="relatorios folha">
+                    <div class="flex items-center gap-2 mb-2.5 flex-shrink-0">
                         <span class="section-accent-bar"></span>
-                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Relatórios &amp; Folha</h2>
+                        <h2 class="text-[13.5px] font-extrabold text-slate-900 tracking-tight">Relatórios &amp; Folha</h2>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 flex-1">
                         {% if has_perm('view_folha') %}
                         <a href="{{ url_for('folha_pagamento') }}"
                            class="module-tile"
@@ -643,17 +699,17 @@
                 </section>
                 {% endif %}
 
-                <!-- 5. GESTÃO DE PESSOAS & RH (Todos os módulos do sistema) -->
-                <section class="menu-section-card p-5" data-section="gestao de pessoas rh">
-                    <div class="flex items-center gap-2.5 mb-4">
+                <!-- 5. GESTÃO DE PESSOAS & RH (Todos os 9 módulos em grade compacta) -->
+                <section class="menu-section-card p-3.5 flex-[1.55] flex flex-col min-h-0" data-section="gestao de pessoas rh">
+                    <div class="flex items-center gap-2 mb-2 flex-shrink-0">
                         <span class="section-accent-bar"></span>
-                        <h2 class="text-[15px] font-extrabold text-slate-900 tracking-tight">Gestão de Pessoas &amp; RH</h2>
+                        <h2 class="text-[13.5px] font-extrabold text-slate-900 tracking-tight">Gestão de Pessoas &amp; RH</h2>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 flex-1">
                         {% if has_perm('view_eleitoral') %}
                         <a href="{{ url_for('eleitoral_estrategia') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="central eleitoral v2 locais votacao secoes mapa liderancas">
                             <i class="ph ph-identification-card tile-icon"></i>
                             <span class="tile-label">Central<br>Eleitoral v2</span>
@@ -662,7 +718,7 @@
 
                         {% if has_perm('manage_virada_exercicio') %}
                         <a href="{{ url_for('virada_exercicio_painel') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="virada exercicio 2027 renovacao anual contratos lote">
                             <i class="ph ph-calendar-blank tile-icon"></i>
                             <span class="tile-label">Virada<br>Exercício 2027</span>
@@ -671,7 +727,7 @@
 
                         {% if has_perm('view_contratos') %}
                         <a href="{{ url_for('pagina_contratos') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="contratos gerados administrativos aditivos extrato pdf">
                             <i class="ph ph-file-text tile-icon"></i>
                             <span class="tile-label">Contratos<br>Gerados</span>
@@ -680,7 +736,7 @@
 
                         {% if has_perm('view_gestoor_sign') %}
                         <a href="{{ url_for('gestoor_sign_painel') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="gestoor sign assinatura eletronica sms otp contrato digital">
                             <i class="ph ph-pen-nib tile-icon"></i>
                             <span class="tile-label">Gestoor Sign</span>
@@ -689,10 +745,10 @@
 
                         {% if has_perm('view_solicitacoes_dados') %}
                         <a href="{{ url_for('admin_solicitacoes_dados') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="app servidor 360 pwa solicitacoes alteracao cadastral push passkey">
                             {% if solicitacoes_dados_pendentes_count > 0 %}
-                            <span class="absolute top-2 right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                            <span class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-emerald-950 text-[9.5px] font-extrabold flex items-center justify-center shadow-sm">
                                 {{ solicitacoes_dados_pendentes_count }}
                             </span>
                             {% endif %}
@@ -703,7 +759,7 @@
 
                         {% if has_perm('view_rh') %}
                         <a href="{{ url_for('gerenciar_fotos') }}"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="estudio de fotos galeria foto 3x4 servidores">
                             <i class="ph ph-camera tile-icon"></i>
                             <span class="tile-label">Estúdio de<br>Fotos</span>
@@ -712,7 +768,7 @@
 
                         {% if has_perm('manage_biometria') %}
                         <a href="/admin/reconhecimento_facial"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="reconhecimento facial biometria camera cadastro face">
                             <i class="ph ph-scan tile-icon"></i>
                             <span class="tile-label">Reconhecimento<br>Facial</span>
@@ -721,7 +777,7 @@
 
                         {% if has_perm('view_rh') %}
                         <a href="/admin/cargos_total"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="quantitativo por cargo funcoes totais quadro pessoal">
                             <i class="ph ph-address-book tile-icon"></i>
                             <span class="tile-label">Quantitativo<br>por Cargo</span>
@@ -730,7 +786,7 @@
 
                         {% if has_perm('view_rescisoes') %}
                         <a href="/recisoes"
-                           class="module-tile"
+                           class="module-tile tile-compact"
                            data-search="rescisao contratual desligamento baixa termo quitacao">
                             <i class="ph ph-file-x tile-icon"></i>
                             <span class="tile-label">Rescisão<br>Contratual</span>
@@ -739,58 +795,52 @@
                     </div>
                 </section>
 
-                <!-- 6. BANNER INSTITUCIONAL (Fiel ao bloco inferior direito do modelo) -->
-                <div class="institutional-banner px-6 py-5 min-h-[146px] flex items-center justify-between gap-4">
-                    <!-- Ilustração Vetorial Estilizada (Igreja Matriz & Paisagem) -->
+                <!-- 6. BANNER INSTITUCIONAL (Alinhado sem estourar a altura da tela) -->
+                <div class="institutional-banner px-5 py-2 flex-[0.74] min-h-[72px] flex items-center justify-between gap-4">
+                    <!-- Ilustração Vetorial Estilizada -->
                     <div class="hidden sm:flex items-end flex-shrink-0 pl-1 opacity-85">
-                        <svg width="168" height="96" viewBox="0 0 180 104" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <!-- Árvores laterais -->
+                        <svg width="136" height="72" viewBox="0 0 180 104" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <circle cx="24" cy="70" r="14" fill="#A5D6BC"/>
                             <circle cx="35" cy="76" r="11" fill="#8CC9A8"/>
                             <rect x="23" y="80" width="3" height="16" rx="1.5" fill="#6BB38C"/>
                             <circle cx="152" cy="73" r="12" fill="#A5D6BC"/>
                             <circle cx="163" cy="79" r="9" fill="#8CC9A8"/>
                             <rect x="151" y="82" width="3" height="14" rx="1.5" fill="#6BB38C"/>
-                            <!-- Torres da Igreja Matriz -->
                             <path d="M58 96V42L70 24L82 42V96H58Z" fill="#D4EDE0" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
                             <path d="M104 96V42L116 24L128 42V96H104Z" fill="#D4EDE0" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
-                            <!-- Corpo Central / Frontão -->
                             <path d="M76 96V56L93 40L110 56V96H76Z" fill="#E6F5ED" stroke="#6EB38E" stroke-width="2" stroke-linejoin="round"/>
-                            <!-- Cruzes -->
                             <path d="M70 14V24M66.5 18H73.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
                             <path d="M116 14V24M112.5 18H119.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
                             <path d="M93 30V40M89.5 34H96.5" stroke="#53A077" stroke-width="2" stroke-linecap="round"/>
-                            <!-- Portas e Janelas em Arco -->
                             <path d="M87 96V76C87 72.7 89.7 70 93 70C96.3 70 99 72.7 99 76V96H87Z" fill="#7CC09B"/>
                             <circle cx="93" cy="56" r="4.5" fill="#8CC9A8"/>
                             <rect x="66" y="48" width="8" height="13" rx="4" fill="#8CC9A8"/>
                             <rect x="112" y="48" width="8" height="13" rx="4" fill="#8CC9A8"/>
                             <rect x="66" y="70" width="8" height="12" rx="4" fill="#9ED3B6"/>
                             <rect x="112" y="70" width="8" height="12" rx="4" fill="#9ED3B6"/>
-                            <!-- Base do chão -->
                             <line x1="10" y1="96" x2="172" y2="96" stroke="#7CC09B" stroke-width="2.5" stroke-linecap="round"/>
                         </svg>
                     </div>
 
-                    <div class="hidden sm:block h-16 w-px bg-[#B7DAC7] flex-shrink-0"></div>
+                    <div class="hidden sm:block h-12 w-px bg-[#B7DAC7] flex-shrink-0"></div>
 
                     <!-- Brasão + Nome do Município + Slogan -->
-                    <div class="flex items-center gap-4 flex-1 z-10 pr-8 sm:pr-20">
+                    <div class="flex items-center gap-3.5 flex-1 z-10 pr-8 sm:pr-20">
                         <img src="{{ url_for('static', filename='logo.jpg') }}"
                              alt="Brasão {{ municipio_nome }}"
-                             class="h-16 w-16 object-contain mix-blend-multiply flex-shrink-0">
+                             class="h-12 w-12 object-contain mix-blend-multiply flex-shrink-0">
                         <div>
-                            <h3 class="text-xl sm:text-2xl font-extrabold text-[#0B5D3B] tracking-tight leading-tight">
+                            <h3 class="text-lg sm:text-xl font-extrabold text-[#0B5D3B] tracking-tight leading-tight">
                                 {{ municipio_nome }}
                             </h3>
-                            <p class="text-xs sm:text-sm font-semibold text-slate-600 mt-1 leading-snug">
-                                Gestão inteligente.<br>Resultados para o povo.
+                            <p class="text-[11.5px] sm:text-xs font-semibold text-slate-600 mt-0.5 leading-snug">
+                                Gestão inteligente. Resultados para o povo.
                             </p>
                         </div>
                     </div>
 
-                    <!-- Ondas Decorativas Verde e Amarelo no canto inferior direito -->
-                    <svg class="absolute bottom-0 right-0 w-44 sm:w-52 h-24 pointer-events-none" viewBox="0 0 220 100" fill="none" preserveAspectRatio="none">
+                    <!-- Ondas Decorativas Verde e Amarelo -->
+                    <svg class="absolute bottom-0 right-0 w-40 sm:w-48 h-20 pointer-events-none" viewBox="0 0 220 100" fill="none" preserveAspectRatio="none">
                         <path d="M55 100C118 96 165 62 220 12V100H55Z" fill="#F5B800" fill-opacity="0.92"/>
                         <path d="M88 100C140 94 178 68 220 26V100H88Z" fill="#16804B"/>
                         <path d="M128 100C165 95 194 78 220 50V100H128Z" fill="#0D6438"/>
@@ -801,12 +851,12 @@
         </div>
 
         <!-- ================================================================== -->
-        <!-- BARRA INFERIOR DE AÇÕES RÁPIDAS (igual ao rodapé do modelo anexo)  -->
+        <!-- BARRA INFERIOR DE AÇÕES RÁPIDAS                                    -->
         <!-- ================================================================== -->
-        <footer class="quick-strip-bar px-2 py-2">
+        <footer class="quick-strip-bar px-1.5 py-1">
             <div class="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-200/80">
                 {% if has_perm('write_rh') %}
-                <div class="px-1 py-1 md:py-0">
+                <div class="px-1 py-0.5 md:py-0">
                     <a href="{{ url_for('sistema') }}" class="quick-strip-item w-full">
                         <i class="ph-fill ph-plus-circle text-[#16804B]"></i>
                         <span>Novo Cadastro</span>
@@ -815,25 +865,25 @@
                 {% endif %}
 
                 {% if has_perm('validate_cadastros') %}
-                <div class="px-1 py-1 md:py-0">
+                <div class="px-1 py-0.5 md:py-0">
                     <a href="{{ url_for('validar_cadastros') }}" class="quick-strip-item w-full">
                         <i class="ph-fill ph-check-circle text-[#16804B]"></i>
                         <span>Validar Cadastros</span>
                         {% if pending_count > 0 %}
-                        <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-500 text-white">{{ pending_count }}</span>
+                        <span class="px-1.5 py-0.5 text-[9.5px] font-extrabold rounded-full bg-amber-500 text-white leading-none">{{ pending_count }}</span>
                         {% endif %}
                     </a>
                 </div>
                 {% endif %}
 
-                <div class="px-1 py-1 md:py-0">
+                <div class="px-1 py-0.5 md:py-0">
                     <a href="{{ url_for('validar_documento') }}" class="quick-strip-item w-full">
                         <i class="ph ph-qr-code text-[#0B5D3B]"></i>
                         <span>Validar Documento (QR Code)</span>
                     </a>
                 </div>
 
-                <div class="px-1 py-1 md:py-0">
+                <div class="px-1 py-0.5 md:py-0">
                     <button type="button"
                             onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão?')"
                             class="quick-strip-item logout-item w-full">
@@ -1078,7 +1128,6 @@
             }
         }
 
-        // Atalho "/" para focar na busca
         document.addEventListener('keydown', function (e) {
             if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
                 e.preventDefault();

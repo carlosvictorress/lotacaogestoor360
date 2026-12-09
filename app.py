@@ -1584,7 +1584,15 @@ def menu_principal():
         mun_id = security.get_user_municipio_id(current_user)
         mun = db.session.get(Municipio, mun_id) if mun_id else Municipio.query.first()
         if mun and (mun.nome or "").strip():
-            municipio_nome = mun.nome.strip()
+            nome_limpo = mun.nome.strip()
+            nome_limpo = re.sub(
+                r"^(?:prefeitura\s+municipal\s+de\s+|munic[ií]pio\s+de\s+)",
+                "",
+                nome_limpo,
+                flags=re.IGNORECASE,
+            ).strip()
+            if nome_limpo:
+                municipio_nome = nome_limpo
         if mun and (mun.uf or "").strip():
             municipio_uf = mun.uf.strip()
     except Exception:
