@@ -817,6 +817,9 @@
                                 data-endereco="{{ (((f.endereco or '') + (', ' + f.bairro if f.bairro else '') + (', ' + f.cidade if f.cidade else '') + ('/' + f.uf if f.uf else '') + (' - CEP: ' + f.cep if f.cep else '')) or '---')|e }}"
                                 data-pis="{{ (f.pis or '---')|e }}"
                                 data-admissao="{{ (f.dt_inicio.strftime('%d/%m/%Y') if f.dt_inicio else '---')|e }}"
+                                data-termino="{{ (f.dt_termino.strftime('%d/%m/%Y') if f.dt_termino else '---')|e }}"
+                                data-dt-inicio-iso="{{ (f.dt_inicio.strftime('%Y-%m-%d') if f.dt_inicio else '')|e }}"
+                                data-dt-termino-iso="{{ (f.dt_termino.strftime('%Y-%m-%d') if f.dt_termino else '')|e }}"
                                 data-remuneracao="{{ (('R$ ' + f.remuneracao) if f.remuneracao else '---')|e }}"
                                 data-banco="{{ (((f.banco or '') + (' Ag: ' + f.agencia if f.agencia else '') + (' C/C: ' + f.conta if f.conta else '')) or '---')|e }}"
                                 data-padrinho="{{ ((f.padrinho.nome if f.padrinho else '---') if has_perm('view_padrinhos') else 'RESTRITO')|e }}"
@@ -1805,10 +1808,10 @@
             </div>
 
             <div class="py-4 overflow-y-auto space-y-5 flex-1 pr-1 menu-scroll">
-                <!-- SEÇÃO 0: FILTROS ESPECÍFICOS (ESCOLA, FUNÇÃO E JORNADA) -->
-                <div class="bg-indigo-50/70 dark:bg-gray-700/60 p-4 rounded-xl border border-indigo-100 dark:border-gray-600">
-                    <span class="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                        <i class="ph ph-funnel text-indigo-600 dark:text-indigo-400 text-base"></i> Filtrar Servidores por Escola, Função e Jornada
+                <!-- SEÇÃO 0: FILTROS ESPECÍFICOS (ESCOLA, FUNÇÃO, JORNADA E PERÍODO) -->
+                <div class="bg-indigo-50/70 dark:bg-gray-700/60 p-4 rounded-xl border border-indigo-100 dark:border-gray-600 space-y-3">
+                    <span class="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="ph ph-funnel text-indigo-600 dark:text-indigo-400 text-base"></i> Filtrar Servidores por Escola, Função, Jornada e Período
                     </span>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <!-- FILTRO ESCOLA / LOCAL -->
@@ -1866,6 +1869,39 @@
                                 <option value="TODAS">TODAS AS JORNADAS</option>
                             </select>
                         </div>
+                    </div>
+
+                    <!-- FILTRO DE PERÍODO (ENTRADA ATÉ SAÍDA / TÉRMINO) -->
+                    <div class="pt-3 border-t border-indigo-100 dark:border-gray-600">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
+                                <i class="ph ph-calendar-blank text-indigo-600 dark:text-indigo-400"></i>
+                                Período (Dia que Entrou ao Dia que Saiu / Irá Sair)
+                            </span>
+                            <button type="button" onclick="limparPeriodoPDF()"
+                                class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                                Limpar datas
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="filter_pdf_dt_inicio" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
+                                    Data de Entrada (A partir de)
+                                </label>
+                                <input type="date" id="filter_pdf_dt_inicio" onchange="aoAlterarPeriodoPDF()"
+                                    class="w-full border border-gray-300 bg-white p-2 rounded-lg text-xs font-semibold dark:bg-gray-800 dark:border-gray-600 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm">
+                            </div>
+                            <div>
+                                <label for="filter_pdf_dt_fim" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">
+                                    Data de Saída / Término (Até)
+                                </label>
+                                <input type="date" id="filter_pdf_dt_fim" onchange="aoAlterarPeriodoPDF()"
+                                    class="w-full border border-gray-300 bg-white p-2 rounded-lg text-xs font-semibold dark:bg-gray-800 dark:border-gray-600 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm">
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-gray-500 dark:text-gray-400 mt-1.5">
+                            Opcional: preencha uma ou ambas as datas para filtrar os servidores pelo período de entrada e saída/término.
+                        </p>
                     </div>
                 </div>
 
@@ -1928,6 +1964,10 @@
                         <label class="flex items-center gap-2.5 text-sm font-medium text-gray-800 dark:text-gray-200 cursor-pointer hover:text-indigo-700">
                             <input type="checkbox" id="chk_col_jornada" checked class="chk-pdf-field w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
                             <span>Jornada de Trabalho</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 text-sm font-medium text-gray-800 dark:text-gray-200 cursor-pointer hover:text-indigo-700">
+                            <input type="checkbox" id="chk_col_periodo" class="chk-pdf-field w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
+                            <span>Período (Entrada / Saída)</span>
                         </label>
                         <label class="flex items-center gap-2.5 text-sm font-medium text-gray-800 dark:text-gray-200 cursor-pointer hover:text-indigo-700">
                             <input type="checkbox" id="chk_col_assinatura" class="chk-pdf-field w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
@@ -2996,7 +3036,35 @@ function abrirModalAuditoria(btn) {
             });
         }
 
+        function formatarDataIsoBr(isoStr) {
+            if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return isoStr || '';
+            const [ano, mes, dia] = isoStr.split('-');
+            return `${dia}/${mes}/${ano}`;
+        }
+
+        function aoAlterarPeriodoPDF() {
+            const dtIni = document.getElementById('filter_pdf_dt_inicio')?.value || '';
+            const dtFim = document.getElementById('filter_pdf_dt_fim')?.value || '';
+            const chkPeriodo = document.getElementById('chk_col_periodo');
+            if (chkPeriodo && (dtIni || dtFim)) {
+                chkPeriodo.checked = true;
+            }
+        }
+
+        function limparPeriodoPDF() {
+            const elIni = document.getElementById('filter_pdf_dt_inicio');
+            const elFim = document.getElementById('filter_pdf_dt_fim');
+            if (elIni) elIni.value = '';
+            if (elFim) elFim.value = '';
+        }
+
         function confirmarGerarPDFPersonalizado() {
+            const dtInicioFiltro = document.getElementById('filter_pdf_dt_inicio') ? document.getElementById('filter_pdf_dt_inicio').value : '';
+            const dtFimFiltro = document.getElementById('filter_pdf_dt_fim') ? document.getElementById('filter_pdf_dt_fim').value : '';
+            if (dtInicioFiltro && dtFimFiltro && dtInicioFiltro > dtFimFiltro) {
+                alert("A data de entrada não pode ser maior que a data de saída/término.");
+                return;
+            }
             fecharModalPDFPersonalizado();
             generateReportPDFPersonalizado();
         }
@@ -3006,6 +3074,8 @@ function abrirModalAuditoria(btn) {
             const totalFuncoesCount = document.querySelectorAll('.chk-funcao-item').length;
             const selectedEscola = document.getElementById('filter_pdf_escola') ? document.getElementById('filter_pdf_escola').value : 'TODAS';
             const selectedJornada = document.getElementById('filter_pdf_jornada') ? document.getElementById('filter_pdf_jornada').value : 'TODAS';
+            const dtInicioFiltro = document.getElementById('filter_pdf_dt_inicio') ? document.getElementById('filter_pdf_dt_inicio').value.trim() : '';
+            const dtFimFiltro = document.getElementById('filter_pdf_dt_fim') ? document.getElementById('filter_pdf_dt_fim').value.trim() : '';
 
             const columnsConfig = [
                 { id: 'nome', label: 'Nome Completo', fixed: true, getValue: tr => tr.dataset.nome, style: 'font-weight: 600; color: #0f172a;' },
@@ -3023,6 +3093,22 @@ function abrirModalAuditoria(btn) {
                 { id: 'endereco', chkId: 'chk_col_endereco', label: 'Endereço Completo', getValue: tr => tr.dataset.endereco, style: 'font-size: 7pt;' },
                 { id: 'pis', chkId: 'chk_col_pis', label: 'PIS/PASEP', getValue: tr => tr.dataset.pis, style: 'white-space: nowrap; text-align: center;' },
                 { id: 'dt_inicio', chkId: 'chk_col_dt_inicio', label: 'Data Admissão', getValue: tr => tr.dataset.admissao, style: 'white-space: nowrap; text-align: center;' },
+                {
+                    id: 'periodo',
+                    chkId: 'chk_col_periodo',
+                    label: 'Período (Entrada / Saída)',
+                    getValue: tr => {
+                        const ini = (tr.dataset.admissao || '').trim();
+                        const fim = (tr.dataset.termino || '').trim();
+                        const temIni = ini && ini !== '---';
+                        const temFim = fim && fim !== '---';
+                        if (temIni && temFim) return `${ini} a ${fim}`;
+                        if (temIni) return `${ini} a INDET.`;
+                        if (temFim) return `--- a ${fim}`;
+                        return '---';
+                    },
+                    style: 'white-space: nowrap; text-align: center;'
+                },
                 { id: 'remuneracao', chkId: 'chk_col_remuneracao', label: 'Remuneração', getValue: tr => tr.dataset.remuneracao, style: 'white-space: nowrap;' },
                 { id: 'dados_bancarios', chkId: 'chk_col_dados_bancarios', label: 'Dados Bancários', getValue: tr => tr.dataset.banco },
                 {% if has_perm('view_padrinhos') %}
@@ -3051,7 +3137,7 @@ function abrirModalAuditoria(btn) {
             }
             document.getElementById('loading').style.display = 'flex';
 
-            // Filtra as linhas da tabela por Escola, Funções (Múltipla Seleção) e Jornada
+            // Filtra as linhas da tabela por Escola, Funções (Múltipla Seleção), Jornada e Período
             let domRows = Array.from(document.querySelectorAll('#mainTable tbody tr[data-nome]'));
 
             if (selectedEscola && selectedEscola !== 'TODAS') {
@@ -3067,6 +3153,20 @@ function abrirModalAuditoria(btn) {
 
             if (selectedJornada && selectedJornada !== 'TODAS') {
                 domRows = domRows.filter(tr => tr.dataset.jornada && tr.dataset.jornada.trim().toUpperCase() === selectedJornada.trim().toUpperCase());
+            }
+
+            if (dtInicioFiltro) {
+                domRows = domRows.filter(tr => {
+                    const rowIni = (tr.dataset.dtInicioIso || '').trim();
+                    return rowIni !== '' && rowIni >= dtInicioFiltro;
+                });
+            }
+
+            if (dtFimFiltro) {
+                domRows = domRows.filter(tr => {
+                    const rowFim = (tr.dataset.dtTerminoIso || '').trim();
+                    return rowFim !== '' && rowFim <= dtFimFiltro;
+                });
             }
 
             // Subtítulo descritivo do relatório
@@ -3089,6 +3189,13 @@ function abrirModalAuditoria(btn) {
             }
             if (selectedJornada !== 'TODAS') {
                 subtitleParts.push(`JORNADA: ${selectedJornada.toUpperCase()}`);
+            }
+            if (dtInicioFiltro && dtFimFiltro) {
+                subtitleParts.push(`PERÍODO: ${formatarDataIsoBr(dtInicioFiltro)} A ${formatarDataIsoBr(dtFimFiltro)}`);
+            } else if (dtInicioFiltro) {
+                subtitleParts.push(`ENTRADA A PARTIR DE: ${formatarDataIsoBr(dtInicioFiltro)}`);
+            } else if (dtFimFiltro) {
+                subtitleParts.push(`SAÍDA/TÉRMINO ATÉ: ${formatarDataIsoBr(dtFimFiltro)}`);
             }
 
             let subtitle = "RELATÓRIO PERSONALIZADO DE SERVIDORES";
