@@ -699,7 +699,7 @@
                 </section>
                 {% endif %}
 
-                <!-- 5. GESTÃO DE PESSOAS & RH (Todos os 9 módulos em grade compacta) -->
+                <!-- 5. GESTÃO DE PESSOAS & RH (Todos os 10 módulos em grade compacta 5x2) -->
                 <section class="menu-section-card p-3.5 flex-[1.55] flex flex-col min-h-0" data-section="gestao de pessoas rh">
                     <div class="flex items-center gap-2 mb-2 flex-shrink-0">
                         <span class="section-accent-bar"></span>
@@ -790,6 +790,16 @@
                            data-search="rescisao contratual desligamento baixa termo quitacao">
                             <i class="ph ph-file-x tile-icon"></i>
                             <span class="tile-label">Rescisão<br>Contratual</span>
+                        </a>
+                        {% endif %}
+
+                        {% if has_perm('view_servidores_exercicio') %}
+                        <a href="{{ url_for('servidores_exercicio_painel') }}"
+                           class="module-tile tile-compact"
+                           data-search="servidores por exercicio historico exonerados certidao tempo servico recontratacao arquivo">
+                            <span class="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-[#0B5D3B] text-[#FACC15] text-[8.5px] font-extrabold uppercase leading-none">Novo</span>
+                            <i class="ph ph-archive tile-icon"></i>
+                            <span class="tile-label">Servidores<br>por Exercício</span>
                         </a>
                         {% endif %}
                     </div>

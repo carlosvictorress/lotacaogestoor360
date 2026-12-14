@@ -41,6 +41,7 @@ import app_servidor_service
 import pwa_native_service
 import contrato_template_service
 import educacao_indicadores_service
+import exercicios_service
 
 load_dotenv()
 
@@ -595,7 +596,12 @@ class HistoricoVinculoExercicio(db.Model):
     numero_portaria = db.Column(db.String(80), nullable=True)
     data_portaria = db.Column(db.Date, nullable=True)
     status = db.Column(db.String(30), default="ATIVO")  # ATIVO, ENCERRADO, RENOVADO, EXONERADO
+    motivo_desligamento = db.Column(db.String(120), nullable=True)
+    rescisao_id = db.Column(db.Integer, nullable=True)
     observacao = db.Column(db.String(255), nullable=True)
+    observacao_restrita_rh = db.Column(db.Text, nullable=True)
+    impedimento_recontratacao_ate = db.Column(db.Date, nullable=True)
+    motivo_impedimento = db.Column(db.String(255), nullable=True)
     criado_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     data_registro = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -622,15 +628,47 @@ class RescisaoHistorico(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=True)
     secretaria = db.relationship("Secretaria", foreign_keys=[secretaria_id])
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=True, index=True)
+    ano_exercicio = db.Column(db.Integer, nullable=True, index=True)
+    local_trabalho = db.Column(db.String(150), nullable=True)
     nome = db.Column(db.String(150), nullable=False)
     cpf = db.Column(db.String(14))
     rg = db.Column(db.String(20), nullable=True) # Nova coluna
     endereco = db.Column(db.String(200), nullable=True) # Nova coluna
     funcao = db.Column(db.String(100))
     num_contrato = db.Column(db.String(50), nullable=True) # Nova coluna
+    motivo_desligamento = db.Column(db.String(120), nullable=True)
+    observacao_restrita_rh = db.Column(db.Text, nullable=True)
+    impedimento_recontratacao_ate = db.Column(db.Date, nullable=True)
     data_inicio = db.Column(db.Date)
     data_saida = db.Column(db.Date)
     data_geracao = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class CertidaoTempoServico(db.Model):
+    __tablename__ = "certidao_tempo_servico"
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo_validacao = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    numero_certidao = db.Column(db.String(30), nullable=False, index=True)
+    funcionario_id = db.Column(db.Integer, db.ForeignKey("funcionario.id"), nullable=False, index=True)
+    secretaria_id = db.Column(db.Integer, db.ForeignKey("secretaria.id"), nullable=False, index=True)
+    nome_servidor = db.Column(db.String(150), nullable=False)
+    cpf = db.Column(db.String(20), nullable=True)
+    rg = db.Column(db.String(30), nullable=True)
+    ano_filtro = db.Column(db.Integer, nullable=True)
+    total_dias = db.Column(db.Integer, default=0, nullable=False)
+    tempo_extenso = db.Column(db.String(120), nullable=False)
+    periodos_json = db.Column(db.Text, nullable=False)
+    finalidade = db.Column(db.String(150), nullable=True)
+    observacao = db.Column(db.Text, nullable=True)
+    hash_sha256 = db.Column(db.String(64), nullable=False)
+    emitido_por_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    emitido_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    funcionario = db.relationship("Funcionario", foreign_keys=[funcionario_id])
+    secretaria = db.relationship("Secretaria", foreign_keys=[secretaria_id])
+    emitido_por = db.relationship("User", foreign_keys=[emitido_por_id])
 
 
 class ContratoGerado(db.Model):
@@ -1706,30 +1744,42 @@ def validar_documento():
     funcionario = None
     assinatura = None
     contrato_val = None
+    certidao_val = None
+    certidao_periodos = []
     erro = None
     if token:
-        # 1. Tenta validar como código único do GESTOOR SIGN (Contrato Eletrônico)
-        assinatura = AssinaturaContrato.query.filter_by(codigo_validacao=token).first()
-        if not assinatura:
-            contrato_tmp = ContratoGerado.query.filter_by(codigo_validacao=token).first()
-            if contrato_tmp:
-                assinatura = (
-                    AssinaturaContrato.query.filter_by(contrato_id=contrato_tmp.id)
-                    .order_by(AssinaturaContrato.id.desc())
-                    .first()
-                )
-        if assinatura:
-            contrato_val = db.session.get(ContratoGerado, assinatura.contrato_id)
+        # 0. Tenta validar como Certidão de Tempo de Serviço (CTS)
+        certidao_val = CertidaoTempoServico.query.filter_by(codigo_validacao=token).first()
+        if certidao_val:
+            try:
+                certidao_periodos = json.loads(certidao_val.periodos_json or "[]")
+            except Exception:
+                certidao_periodos = []
         else:
-            # 2. Fallback: validação de Ficha Cadastral de Servidor
-            funcionario = Funcionario.query.filter_by(token_validacao=token).first()
-            if not funcionario:
-                erro = "Documento Inválido ou Não Encontrado."
+            # 1. Tenta validar como código único do GESTOOR SIGN (Contrato Eletrônico)
+            assinatura = AssinaturaContrato.query.filter_by(codigo_validacao=token).first()
+            if not assinatura:
+                contrato_tmp = ContratoGerado.query.filter_by(codigo_validacao=token).first()
+                if contrato_tmp:
+                    assinatura = (
+                        AssinaturaContrato.query.filter_by(contrato_id=contrato_tmp.id)
+                        .order_by(AssinaturaContrato.id.desc())
+                        .first()
+                    )
+            if assinatura:
+                contrato_val = db.session.get(ContratoGerado, assinatura.contrato_id)
+            else:
+                # 2. Fallback: validação de Ficha Cadastral de Servidor
+                funcionario = Funcionario.query.filter_by(token_validacao=token).first()
+                if not funcionario:
+                    erro = "Documento Inválido ou Não Encontrado."
     return render_template(
         "validar.html",
         funcionario=funcionario,
         assinatura=assinatura,
         contrato_val=contrato_val,
+        certidao_val=certidao_val,
+        certidao_periodos=certidao_periodos,
         erro=erro,
         codigo_digitado=token,
     )
@@ -1885,7 +1935,13 @@ def pagina_recisoes():
 
     historico_q = security.scope_query(RescisaoHistorico.query, RescisaoHistorico, current_user)
     historico = historico_q.order_by(RescisaoHistorico.data_geracao.desc()).all()
-    return render_template("recisao_painel.html", ativos=ativos, historico=historico, locais=locais)
+    return render_template(
+        "recisao_painel.html",
+        ativos=ativos,
+        historico=historico,
+        locais=locais,
+        motivos_desligamento=exercicios_service.MOTIVOS_DESLIGAMENTO,
+    )
 
 
 @app.route("/admin", methods=["GET", "POST"])
@@ -2270,6 +2326,10 @@ def processar_recisao():
     id_func = request.form.get("id_funcionario")
     data_inicio_str = request.form.get("data_inicio")
     data_saida_str = request.form.get("data_saida")
+    motivo_desligamento = (request.form.get("motivo_desligamento") or "").strip() or exercicios_service.MOTIVOS_DESLIGAMENTO[0]
+    observacao_restrita_rh = (request.form.get("observacao_restrita_rh") or "").strip() or None
+    impedimento_ate = parse_date(request.form.get("impedimento_recontratacao_ate"))
+    motivo_impedimento = (request.form.get("motivo_impedimento") or "").strip() or None
 
     dt_ini = parse_date(data_inicio_str)
     dt_sai = parse_date(data_saida_str)
@@ -2290,18 +2350,40 @@ def processar_recisao():
         dt_sai = date.today()
 
     try:
+        local_nome_snap = funcionario.local_trabalho.nome if funcionario.local_trabalho else (funcionario.lotacao or "Não Definido")
         nova_rescisao = RescisaoHistorico(
             secretaria_id=funcionario.secretaria_id,
+            funcionario_id=funcionario.id,
+            ano_exercicio=dt_sai.year if dt_sai else date.today().year,
+            local_trabalho=local_nome_snap,
             nome=funcionario.nome,
             cpf=funcionario.cpf,
             rg=funcionario.rg,
             endereco=funcionario.endereco,
             funcao=funcionario.funcao.nome if funcionario.funcao else "N/A",
             num_contrato=funcionario.num_vinculo,
+            motivo_desligamento=motivo_desligamento,
+            observacao_restrita_rh=observacao_restrita_rh,
+            impedimento_recontratacao_ate=impedimento_ate,
             data_inicio=dt_ini,
             data_saida=dt_sai,
         )
         db.session.add(nova_rescisao)
+        db.session.flush()
+
+        exercicios_service.registrar_snapshot_rescisao(
+            db=db,
+            models={"HistoricoVinculoExercicio": HistoricoVinculoExercicio},
+            funcionario=funcionario,
+            dt_inicio=dt_ini,
+            dt_saida=dt_sai,
+            user_id=current_user.id,
+            rescisao_id=nova_rescisao.id,
+            motivo_desligamento=motivo_desligamento,
+            observacao_restrita_rh=observacao_restrita_rh,
+            impedimento_recontratacao_ate=impedimento_ate,
+            motivo_impedimento=motivo_impedimento,
+        )
 
         dados_doc = {
             "nome": funcionario.nome,
@@ -2381,6 +2463,9 @@ def processar_recisao_massa():
     local_id = request.form.get("local_id")
     data_saida_str = request.form.get("data_saida")
     func_ids = request.form.getlist("func_ids")
+    motivo_desligamento = (request.form.get("motivo_desligamento") or "").strip() or exercicios_service.MOTIVOS_DESLIGAMENTO[0]
+    observacao_restrita_rh = (request.form.get("observacao_restrita_rh") or "").strip() or None
+    impedimento_ate = parse_date(request.form.get("impedimento_recontratacao_ate"))
 
     dt_sai = parse_date(data_saida_str) or date.today()
 
@@ -2406,18 +2491,39 @@ def processar_recisao_massa():
                 and (func_obj.ativo is True or func_obj.ativo is None)
             ):
                 dt_ini = func_obj.dt_inicio or date.today()
+                local_nome_f = func_obj.local_trabalho.nome if func_obj.local_trabalho else (func_obj.lotacao or local_nome)
                 nova_rescisao = RescisaoHistorico(
                     secretaria_id=func_obj.secretaria_id,
+                    funcionario_id=func_obj.id,
+                    ano_exercicio=dt_sai.year if dt_sai else date.today().year,
+                    local_trabalho=local_nome_f,
                     nome=func_obj.nome,
                     cpf=func_obj.cpf,
                     rg=func_obj.rg,
                     endereco=func_obj.endereco,
                     funcao=func_obj.funcao.nome if func_obj.funcao else "N/A",
                     num_contrato=func_obj.num_vinculo,
+                    motivo_desligamento=motivo_desligamento,
+                    observacao_restrita_rh=observacao_restrita_rh,
+                    impedimento_recontratacao_ate=impedimento_ate,
                     data_inicio=dt_ini,
                     data_saida=dt_sai,
                 )
                 db.session.add(nova_rescisao)
+                db.session.flush()
+
+                exercicios_service.registrar_snapshot_rescisao(
+                    db=db,
+                    models={"HistoricoVinculoExercicio": HistoricoVinculoExercicio},
+                    funcionario=func_obj,
+                    dt_inicio=dt_ini,
+                    dt_saida=dt_sai,
+                    user_id=current_user.id,
+                    rescisao_id=nova_rescisao.id,
+                    motivo_desligamento=motivo_desligamento,
+                    observacao_restrita_rh=observacao_restrita_rh,
+                    impedimento_recontratacao_ate=impedimento_ate,
+                )
 
                 func_obj.ativo = False
                 func_obj.dt_termino = dt_sai
@@ -3842,6 +3948,21 @@ def atualizar_schema():
                 "contrato_gerado": [
                     ("modelo_snapshot_json", "TEXT"),
                 ],
+                "historico_vinculo_exercicio": [
+                    ("motivo_desligamento", "VARCHAR(120)"),
+                    ("rescisao_id", "INTEGER"),
+                    ("observacao_restrita_rh", "TEXT"),
+                    ("impedimento_recontratacao_ate", "DATE"),
+                    ("motivo_impedimento", "VARCHAR(255)"),
+                ],
+                "rescisao_historico": [
+                    ("funcionario_id", "INTEGER"),
+                    ("ano_exercicio", "INTEGER"),
+                    ("local_trabalho", "VARCHAR(150)"),
+                    ("motivo_desligamento", "VARCHAR(120)"),
+                    ("observacao_restrita_rh", "TEXT"),
+                    ("impedimento_recontratacao_ate", "DATE"),
+                ],
             }
 
             for tabela, colunas in migracoes_colunas.items():
@@ -3876,6 +3997,9 @@ def atualizar_schema():
                 "CREATE INDEX IF NOT EXISTS idx_prof_lotacao_func ON professor_lotacao_pedagogica (funcionario_id)",
                 "CREATE INDEX IF NOT EXISTS idx_prof_lotacao_esc_ano ON professor_lotacao_pedagogica (local_trabalho_id, ano_escolar)",
                 "CREATE INDEX IF NOT EXISTS idx_ind_aval_ciclo_esc_ano ON indicador_avaliacao_escola_ano (ciclo_id, local_trabalho_id, ano_escolar)",
+                "CREATE INDEX IF NOT EXISTS idx_hist_vinculo_sec_ano_status ON historico_vinculo_exercicio (secretaria_id, ano_exercicio, status)",
+                "CREATE INDEX IF NOT EXISTS idx_rescisao_func_ano ON rescisao_historico (funcionario_id, ano_exercicio)",
+                "CREATE INDEX IF NOT EXISTS idx_cts_codigo ON certidao_tempo_servico (codigo_validacao)",
             ]:
                 try:
                     conn.execute(text(sql_idx))
@@ -4101,6 +4225,20 @@ def atualizar_schema():
                 {"ConfiguracaoGestoorSign": ConfiguracaoGestoorSign, "Municipio": Municipio},
                 mun_padrao.id,
             )
+
+            # Backfill automático do módulo Servidores por Exercício (servidores já rescindidos/exonerados)
+            try:
+                exercicios_service.backfill_servidores_exonerados(
+                    db,
+                    {
+                        "Funcionario": Funcionario,
+                        "HistoricoVinculoExercicio": HistoricoVinculoExercicio,
+                        "RescisaoHistorico": RescisaoHistorico,
+                    },
+                )
+            except Exception as e_bf_ex:
+                print(f"Aviso backfill Servidores por Exercício: {e_bf_ex}")
+                db.session.rollback()
         except Exception as e:
             db.session.rollback()
             print(f"Aviso backfill seguro: {e}")
@@ -5331,18 +5469,36 @@ def gerar_rescisao_excluir(id):
 
     try:
         dt_sai = funcionario.dt_termino if funcionario.dt_termino else date.today()
+        motivo_desl = (request.form.get("motivo_desligamento") or "").strip() or exercicios_service.MOTIVOS_DESLIGAMENTO[0]
+        local_nome_snap = funcionario.local_trabalho.nome if funcionario.local_trabalho else (funcionario.lotacao or "Não Definido")
         nova_rescisao = RescisaoHistorico(
             secretaria_id=funcionario.secretaria_id,
+            funcionario_id=funcionario.id,
+            ano_exercicio=dt_sai.year if dt_sai else date.today().year,
+            local_trabalho=local_nome_snap,
             nome=funcionario.nome,
             cpf=funcionario.cpf,
             rg=funcionario.rg,
             endereco=funcionario.endereco,
             funcao=funcionario.funcao.nome if funcionario.funcao else "N/A",
             num_contrato=funcionario.num_vinculo,
+            motivo_desligamento=motivo_desl,
             data_inicio=funcionario.dt_inicio,
             data_saida=dt_sai,
         )
         db.session.add(nova_rescisao)
+        db.session.flush()
+
+        exercicios_service.registrar_snapshot_rescisao(
+            db=db,
+            models={"HistoricoVinculoExercicio": HistoricoVinculoExercicio},
+            funcionario=funcionario,
+            dt_inicio=funcionario.dt_inicio,
+            dt_saida=dt_sai,
+            user_id=current_user.id,
+            rescisao_id=nova_rescisao.id,
+            motivo_desligamento=motivo_desl,
+        )
 
         dados_doc = {
             "nome": funcionario.nome,
@@ -12663,6 +12819,345 @@ def exportar_indicadores_educacao_excel():
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment;filename=indicadores_educacao_{stamp}.xlsx"},
     )
+
+
+# ==============================================================================
+# MÓDULO: SERVIDORES POR EXERCÍCIO (ARQUIVO HISTÓRICO, DOSSIÊ, CTS E RECONTRATAÇÃO)
+# ==============================================================================
+
+def _models_exercicios():
+    return {
+        "Funcionario": Funcionario,
+        "HistoricoVinculoExercicio": HistoricoVinculoExercicio,
+        "HistoricoLotacao": HistoricoLotacao,
+        "RescisaoHistorico": RescisaoHistorico,
+        "ContratoGerado": ContratoGerado,
+        "AssinaturaContrato": AssinaturaContrato,
+        "DocumentoServidor": DocumentoServidor,
+        "RegistroPonto": RegistroPonto,
+        "JustificativaFalta": JustificativaFalta,
+        "CertidaoTempoServico": CertidaoTempoServico,
+        "Secretaria": Secretaria,
+        "LocalTrabalho": LocalTrabalho,
+        "Funcao": Funcao,
+    }
+
+
+def _extrair_filtros_exercicios():
+    is_global = security.has_global_scope(current_user)
+    return {
+        "ano": (request.args.get("ano") or "TODOS").strip(),
+        "situacao": (request.args.get("situacao") or "EXONERADOS").strip().upper(),
+        "secretaria_id": (request.args.get("secretaria_id") or "").strip() if is_global else str(current_user.secretaria_id or ""),
+        "local_trabalho": (request.args.get("local_trabalho") or "").strip(),
+        "funcao": (request.args.get("funcao") or "").strip(),
+        "tipo_vinculo": (request.args.get("tipo_vinculo") or "").strip(),
+        "motivo_desligamento": (request.args.get("motivo_desligamento") or "").strip(),
+        "dt_inicio_de": (request.args.get("dt_inicio_de") or "").strip(),
+        "dt_fim_ate": (request.args.get("dt_fim_ate") or "").strip(),
+        "busca": (request.args.get("busca") or "").strip(),
+    }
+
+
+@app.route("/admin/servidores_exercicio", methods=["GET"])
+@login_required
+@security.require_permission("view_servidores_exercicio")
+def servidores_exercicio_painel():
+    is_global = security.has_global_scope(current_user)
+    filtros = _extrair_filtros_exercicios()
+
+    # Garante backfill silencioso de eventuais inativos sem histórico
+    try:
+        exercicios_service.backfill_servidores_exonerados(db, _models_exercicios())
+    except Exception:
+        db.session.rollback()
+
+    dados = exercicios_service.consultar_painel_exercicios(db, _models_exercicios(), current_user, filtros)
+
+    secretarias = (
+        Secretaria.query.order_by(Secretaria.nome).all()
+        if is_global
+        else Secretaria.query.filter_by(id=current_user.secretaria_id).all()
+    )
+    sec_rel_id = (
+        int(filtros["secretaria_id"])
+        if (is_global and filtros["secretaria_id"].isdigit())
+        else (None if is_global else current_user.secretaria_id)
+    )
+    assinatura_relatorio = obter_assinatura_oficial_secretaria(sec_rel_id) if sec_rel_id else None
+
+    fuso_br = pytz.timezone("America/Sao_Paulo")
+    hoje_br = datetime.now(fuso_br).strftime("%d/%m/%Y")
+
+    return render_template(
+        "servidores_exercicio.html",
+        dados=dados,
+        filtros=filtros,
+        secretarias=secretarias,
+        is_global_scope=is_global,
+        assinatura_relatorio=assinatura_relatorio,
+        finalidades_certidao=exercicios_service.FINALIDADES_CERTIDAO,
+        hoje_br=hoje_br,
+    )
+
+
+@app.route("/admin/servidores_exercicio/exportar_excel", methods=["GET"])
+@login_required
+@security.require_permission("view_servidores_exercicio")
+def servidores_exercicio_exportar_excel():
+    filtros = _extrair_filtros_exercicios()
+    dados = exercicios_service.consultar_painel_exercicios(db, _models_exercicios(), current_user, filtros)
+
+    linhas = []
+    for r in dados["registros"]:
+        linhas.append(
+            {
+                "Exercício": r["ano_exercicio"],
+                "Situação": r["status"],
+                "Nome Completo": r["nome"],
+                "CPF": r["cpf"],
+                "RG": r["rg"],
+                "Secretaria": r["secretaria_nome"],
+                "Escola / Local de Trabalho": r["local_trabalho_nome"],
+                "Função / Cargo": r["funcao_nome"],
+                "Tipo de Vínculo": r["tipo_vinculo"],
+                "Jornada": r["jornada_trabalho"],
+                "Data Entrada": r["dt_inicio_br"],
+                "Data Saída / Término": r["dt_termino_br"],
+                "Dias Trabalhados": r["dias_trabalhados"],
+                "Tempo no Exercício": r["tempo_extenso"],
+                "Remuneração": r["remuneracao"],
+                "Remuneração (Numérico)": r["remuneracao_valor"],
+                "Nº Contrato / Portaria": r["numero_portaria"],
+                "Motivo do Desligamento": r["motivo_desligamento"],
+                "Alerta / Quarentena até": r["impedimento_ate_br"] or "",
+            }
+        )
+
+    df = pd.DataFrame(linhas) if linhas else pd.DataFrame(
+        columns=[
+            "Exercício", "Situação", "Nome Completo", "CPF", "RG", "Secretaria",
+            "Escola / Local de Trabalho", "Função / Cargo", "Tipo de Vínculo",
+            "Jornada", "Data Entrada", "Data Saída / Término", "Dias Trabalhados",
+            "Tempo no Exercício", "Remuneração", "Remuneração (Numérico)",
+            "Nº Contrato / Portaria", "Motivo do Desligamento", "Alerta / Quarentena até",
+        ]
+    )
+
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine="xlsxwriter") as writer:
+        df.to_excel(writer, index=False, sheet_name="Servidores por Exercicio")
+        wb = writer.book
+        ws = writer.sheets["Servidores por Exercicio"]
+        hdr_fmt = wb.add_format(
+            {
+                "bold": True,
+                "font_color": "#FFFFFF",
+                "bg_color": "#0B3D2E",
+                "border": 1,
+                "align": "center",
+                "valign": "vcenter",
+            }
+        )
+        for idx, col in enumerate(df.columns):
+            ws.write(0, idx, col, hdr_fmt)
+            max_len = (
+                max([len(str(col))] + [len(str(v)) for v in df[col].head(200).tolist()])
+                if len(df)
+                else len(str(col))
+            )
+            ws.set_column(idx, idx, min(max_len + 4, 48))
+        ws.freeze_panes(1, 0)
+
+    output.seek(0)
+    registrar_log(
+        "EXPORTAR_EXCEL_SERVIDORES_EXERCICIO",
+        f"Ano={filtros['ano']} | Situação={filtros['situacao']} | Registros={len(linhas)}",
+        secretaria_id=current_user.secretaria_id,
+    )
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    return Response(
+        output.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment;filename=servidores_exercicio_{filtros['ano']}_{stamp}.xlsx"},
+    )
+
+
+@app.route("/admin/servidores_exercicio/servidor/<int:func_id>", methods=["GET"])
+@login_required
+@security.require_permission("view_servidores_exercicio")
+def servidor_exercicio_dossie(func_id):
+    dossie = exercicios_service.montar_dossie_servidor(db, _models_exercicios(), current_user, func_id)
+    if not dossie:
+        registrar_violacao_acesso(f"DossieExercicio funcionario_id={func_id}")
+        flash("Servidor não encontrado ou acesso negado.", "error")
+        return redirect(url_for("servidores_exercicio_painel"))
+
+    f_obj = dossie["funcionario"]
+    registrar_log(
+        "CONSULTOU_DOSSIE_EXERCICIO",
+        f"{f_obj.nome} (CPF: {exercicios_service.mascarar_cpf(f_obj.cpf)})",
+        secretaria_id=f_obj.secretaria_id,
+    )
+
+    # Opções para modal de Recontratação rápida (isoladas pela secretaria do servidor)
+    locais_recontr = (
+        LocalTrabalho.query.filter_by(secretaria_id=f_obj.secretaria_id)
+        .order_by(LocalTrabalho.nome.asc())
+        .all()
+    )
+    funcoes_recontr = (
+        Funcao.query.filter(
+            (Funcao.secretaria_id == f_obj.secretaria_id) | (Funcao.compartilhada.is_(True))
+        )
+        .order_by(Funcao.nome.asc())
+        .all()
+    )
+    ano_sugerido = max(date.today().year, int(getattr(f_obj, "ano_exercicio_atual", None) or date.today().year))
+
+    return render_template(
+        "servidor_exercicio_dossie.html",
+        dossie=dossie,
+        f=f_obj,
+        locais_recontr=locais_recontr,
+        funcoes_recontr=funcoes_recontr,
+        ano_sugerido=ano_sugerido,
+        finalidades_certidao=exercicios_service.FINALIDADES_CERTIDAO,
+        motivos_desligamento=exercicios_service.MOTIVOS_DESLIGAMENTO,
+    )
+
+
+@app.route("/admin/servidores_exercicio/servidor/<int:func_id>/certidao", methods=["POST"])
+@login_required
+@security.require_permission("emitir_certidao_tempo_servico")
+def servidor_exercicio_emitir_certidao(func_id):
+    ano_raw = (request.form.get("ano_filtro") or "").strip()
+    ano_filtro = int(ano_raw) if ano_raw.isdigit() else None
+    finalidade = (request.form.get("finalidade") or "").strip()
+    observacao = (request.form.get("observacao") or "").strip()
+
+    cert, erro = exercicios_service.emitir_certidao_tempo_servico(
+        db=db,
+        models=_models_exercicios(),
+        user=current_user,
+        func_id=func_id,
+        ano_filtro=ano_filtro,
+        finalidade=finalidade,
+        observacao=observacao,
+    )
+    if erro or not cert:
+        flash(erro or "Não foi possível emitir a Certidão de Tempo de Serviço.", "error")
+        return redirect(url_for("servidor_exercicio_dossie", func_id=func_id))
+
+    registrar_log(
+        "EMITIU_CERTIDAO_TEMPO_SERVICO",
+        f"CTS {cert.numero_certidao} ({cert.codigo_validacao}) | {cert.nome_servidor} | {cert.tempo_extenso}",
+        secretaria_id=cert.secretaria_id,
+    )
+    return redirect(url_for("servidor_exercicio_ver_certidao", cert_id=cert.id))
+
+
+@app.route("/admin/servidores_exercicio/certidao/<int:cert_id>", methods=["GET"])
+@login_required
+@security.require_permission("view_servidores_exercicio")
+def servidor_exercicio_ver_certidao(cert_id):
+    cert = db.session.get(CertidaoTempoServico, cert_id)
+    if not cert:
+        flash("Certidão não encontrada.", "error")
+        return redirect(url_for("servidores_exercicio_painel"))
+    if not security.can_access_record(current_user, cert):
+        registrar_violacao_acesso(f"CertidaoTempoServico id={cert_id}")
+        abort(403)
+
+    try:
+        periodos = json.loads(cert.periodos_json or "[]")
+    except Exception:
+        periodos = []
+
+    validar_url = url_for("validar_documento", codigo=cert.codigo_validacao, _external=True)
+    qrcode_uri = None
+    try:
+        qrcode_uri = gestoor_sign_pdf.gerar_qrcode_data_uri(validar_url)
+    except Exception:
+        qrcode_uri = None
+
+    sec_obj = db.session.get(Secretaria, cert.secretaria_id) if cert.secretaria_id else None
+    mun_obj = db.session.get(Municipio, sec_obj.municipio_id) if (sec_obj and sec_obj.municipio_id) else Municipio.query.first()
+    assinatura_gestor = obter_assinatura_oficial_secretaria(cert.secretaria_id) if cert.secretaria_id else None
+
+    fuso_br = pytz.timezone("America/Sao_Paulo")
+    emitido_br = pytz.utc.localize(cert.emitido_em).astimezone(fuso_br) if cert.emitido_em else datetime.now(fuso_br)
+
+    return render_template(
+        "certidao_tempo_servico.html",
+        cert=cert,
+        periodos=periodos,
+        secretaria=sec_obj,
+        municipio=mun_obj,
+        assinatura_gestor=assinatura_gestor,
+        validar_url=validar_url,
+        qrcode_uri=qrcode_uri,
+        emitido_br=emitido_br,
+    )
+
+
+@app.route("/admin/servidores_exercicio/servidor/<int:func_id>/recontratar", methods=["POST"])
+@login_required
+@security.require_permission("recontratar_servidor_exercicio")
+def servidor_exercicio_recontratar(func_id):
+    ok, msg, meta = exercicios_service.recontratar_servidor_novo_exercicio(
+        db=db,
+        models=_models_exercicios(),
+        user=current_user,
+        func_id=func_id,
+        dados=request.form.to_dict(),
+    )
+    if not ok:
+        flash(msg, "error")
+        return redirect(url_for("servidor_exercicio_dossie", func_id=func_id))
+
+    f_obj = db.session.get(Funcionario, func_id)
+    detalhe = f"{f_obj.nome if f_obj else func_id} -> Exercício {meta.get('ano_exercicio')}"
+    if meta and meta.get("com_quebra_impedimento"):
+        detalhe += f" [COM QUEBRA DE IMPEDIMENTO: {meta.get('justificativa_impedimento')}]"
+    registrar_log(
+        "RECONTRATOU_SERVIDOR_EXERCICIO",
+        detalhe,
+        secretaria_id=f_obj.secretaria_id if f_obj else current_user.secretaria_id,
+        nivel="WARNING" if (meta and meta.get("com_quebra_impedimento")) else "INFO",
+    )
+    flash(msg, "success")
+    return redirect(url_for("servidor_exercicio_dossie", func_id=func_id))
+
+
+@app.route("/admin/servidores_exercicio/servidor/<int:func_id>/observacao_rh", methods=["POST"])
+@login_required
+@security.require_permission("view_restricao_rh")
+def servidor_exercicio_salvar_observacao_rh(func_id):
+    hist_id = request.form.get("hist_id", type=int)
+    h = db.session.get(HistoricoVinculoExercicio, hist_id) if hist_id else None
+    if not h or h.funcionario_id != func_id or not security.can_access_record(current_user, h):
+        registrar_violacao_acesso(f"ObsRH hist_id={hist_id} func_id={func_id}")
+        flash("Registro histórico não encontrado ou acesso negado.", "error")
+        return redirect(url_for("servidor_exercicio_dossie", func_id=func_id))
+
+    obs_rh = (request.form.get("observacao_restrita_rh") or "").strip() or None
+    imp_ate = parse_date(request.form.get("impedimento_recontratacao_ate"))
+    motivo_imp = (request.form.get("motivo_impedimento") or "").strip() or None
+
+    h.observacao_restrita_rh = obs_rh
+    h.impedimento_recontratacao_ate = imp_ate
+    h.motivo_impedimento = motivo_imp
+    db.session.commit()
+
+    f_obj = db.session.get(Funcionario, func_id)
+    registrar_log(
+        "ATUALIZOU_ALERTA_RH_EXERCICIO",
+        f"{f_obj.nome if f_obj else func_id} (Exercício {h.ano_exercicio}) | Quarentena até: {exercicios_service.formatar_data_br(imp_ate) if imp_ate else 'Nenhuma'}",
+        secretaria_id=h.secretaria_id,
+    )
+    flash("Observação restrita de RH / alerta de quarentena atualizado com sucesso.", "success")
+    return redirect(url_for("servidor_exercicio_dossie", func_id=func_id))
 
 
 # === APENAS UM BLOCO DE EXECUÇÃO NO FINAL DO ARQUIVO ===

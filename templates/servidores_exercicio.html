@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Servidores por Exercício — Gestoor 360</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f4f7f6;
+            color: #0f172a;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+        /* Relatório PDF oculto (geração via html2pdf) */
+        #pdf-ex-report {
+            display: none;
+            background: #ffffff;
+            color: #0f172a;
+            padding: 10px 14px;
+            font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+        }
+        .pdf-ex-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.5pt;
+            margin-top: 8px;
+        }
+        .pdf-ex-table th {
+            background: #0B3D2E;
+            color: #ffffff;
+            text-transform: uppercase;
+            font-weight: 700;
+            padding: 6px 5px;
+            border: 1px solid #0B3D2E;
+            text-align: left;
+            font-size: 6.8pt;
+        }
+        .pdf-ex-table td {
+            padding: 5px;
+            border: 1px solid #cbd5e1;
+            vertical-align: middle;
+        }
+        .pdf-ex-table tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        #loading-pdf {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- LOADING PDF -->
+    <div id="loading-pdf">
+        <div class="bg-white rounded-2xl p-6 shadow-2xl text-center max-w-xs w-full">
+            <i class="ph ph-spinner-gap animate-spin text-4xl text-[#0B5D3B] mb-2 inline-block"></i>
+            <p class="font-extrabold text-slate-900 text-sm">Gerando Relatório PDF...</p>
+            <p class="text-xs text-slate-500 mt-1">Aguarde enquanto consolidamos os registros do exercício.</p>
+        </div>
+    </div>
+
+    <!-- CABEÇALHO INSTITUCIONAL -->
+    <header class="bg-white border-b-2 border-[#16804B] sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white flex items-center justify-center shadow-md">
+                    <i class="ph-fill ph-archive text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-none">
+                            Servidores por Exercício
+                        </h1>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-[#0B5D3B] border border-emerald-200">
+                            Arquivo Histórico Imutável
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5 font-medium">
+                        Memória funcional, desligamentos por exercício, certidões de tempo de serviço e recontratação rápida
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ url_for('menu_principal') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    <i class="ph ph-squares-four text-base"></i> Menu Principal
+                </a>
+                {% if has_perm('view_rescisoes') %}
+                <a href="{{ url_for('pagina_recisoes') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                    <i class="ph ph-file-x text-base"></i> Rescisões
+                </a>
+                {% endif %}
+                <a href="{{ url_for('admin_dashboard') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold shadow-sm transition">
+                    <i class="ph ph-arrow-left text-base"></i> Painel Admin
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[1460px] mx-auto px-4 sm:px-6 pt-5 space-y-5">
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2">
+            {% for category, message in messages %}
+            {% if category != 'aviso_lgpd' %}
+            <div class="px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-between border shadow-sm
+                {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
+                {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+                {% else %}bg-rose-50 text-rose-800 border-rose-200{% endif %}">
+                <div class="flex items-center gap-2">
+                    <i class="ph {% if category == 'success' %}ph-check-circle{% elif category == 'warning' %}ph-warning{% else %}ph-warning-circle{% endif %} text-base"></i>
+                    <span>{{ message }}</span>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100"><i class="ph ph-x"></i></button>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- SELETOR RÁPIDO DE EXERCÍCIO (ABAS POR ANO) + SITUAÇÃO -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">Exercício:</span>
+                <a href="{{ url_for('servidores_exercicio_painel', ano='TODOS', situacao=filtros.situacao, secretaria_id=filtros.secretaria_id) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition {% if filtros.ano == 'TODOS' %}bg-[#0B5D3B] text-white shadow-sm{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+                    Todos os Exercícios
+                </a>
+                {% for ano_opt in dados.opcoes_filtros.anos %}
+                <a href="{{ url_for('servidores_exercicio_painel', ano=ano_opt, situacao=filtros.situacao, secretaria_id=filtros.secretaria_id) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition {% if filtros.ano == ano_opt|string %}bg-[#0B5D3B] text-white shadow-sm{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+                    {{ ano_opt }}
+                </a>
+                {% endfor %}
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <a href="{{ url_for('servidores_exercicio_painel', ano=filtros.ano, situacao='EXONERADOS', secretaria_id=filtros.secretaria_id) }}"
+                   class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if filtros.situacao == 'EXONERADOS' %}bg-white text-rose-700 shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                    <i class="ph ph-user-minus mr-1"></i>Exonerados / Encerrados
+                </a>
+                <a href="{{ url_for('servidores_exercicio_painel', ano=filtros.ano, situacao='TODOS', secretaria_id=filtros.secretaria_id) }}"
+                   class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if filtros.situacao == 'TODOS' %}bg-white text-[#0B5D3B] shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                    <i class="ph ph-users-three mr-1"></i>Todos do Exercício
+                </a>
+                <a href="{{ url_for('servidores_exercicio_painel', ano=filtros.ano, situacao='ATIVOS', secretaria_id=filtros.secretaria_id) }}"
+                   class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if filtros.situacao == 'ATIVOS' %}bg-white text-emerald-700 shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                    <i class="ph ph-check-circle mr-1"></i>Somente Ativos
+                </a>
+            </div>
+        </section>
+
+        <!-- CARDS DE INDICADORES (KPIs) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vínculos Filtrados</span>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-[#0B5D3B] flex items-center justify-center"><i class="ph-fill ph-identification-badge text-lg"></i></div>
+                </div>
+                <p class="text-2xl font-extrabold text-slate-900 mt-2">{{ dados.kpis.total_registros }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-medium">{{ dados.kpis.cpfs_unicos }} CPF(s) único(s)</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Exonerados / Baixados</span>
+                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i class="ph-fill ph-user-minus text-lg"></i></div>
+                </div>
+                <p class="text-2xl font-extrabold text-rose-700 mt-2">{{ dados.kpis.qtd_exonerados }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-medium">Preservados com histórico</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Folha Ref. do Filtro</span>
+                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="ph-fill ph-currency-circle-dollar text-lg"></i></div>
+                </div>
+                <p class="text-xl font-extrabold text-slate-900 mt-2 truncate" title="{{ dados.kpis.folha_total_brl }}">{{ dados.kpis.folha_total_brl }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-medium">Soma mensal de referência</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Dias Acumulados</span>
+                    <div class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i class="ph-fill ph-calendar-check text-lg"></i></div>
+                </div>
+                <p class="text-2xl font-extrabold text-slate-900 mt-2">{{ dados.kpis.total_dias }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-medium">Soma de dias no exercício</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quarentena / Alerta RH</span>
+                    <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i class="ph-fill ph-shield-warning text-lg"></i></div>
+                </div>
+                <p class="text-2xl font-extrabold {% if dados.kpis.qtd_impedimentos > 0 %}text-amber-600{% else %}text-slate-900{% endif %} mt-2">{{ dados.kpis.qtd_impedimentos }}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 font-medium">Impedimento ativo vigente</p>
+            </div>
+        </section>
+
+        <!-- COMPARATIVO ANO A ANO + RANKING ROTATIVIDADE -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                            <i class="ph-fill ph-chart-bar text-[#0B5D3B] text-lg"></i> Comparativo entre Exercícios
+                        </h2>
+                        <p class="text-[11px] text-slate-500">Ativos vs. Exonerados/Encerrados por ano</p>
+                    </div>
+                </div>
+                <div class="h-48">
+                    <canvas id="chartComparativoExercicios"></canvas>
+                </div>
+            </div>
+
+            <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2 mb-3">
+                    <i class="ph-fill ph-buildings text-indigo-600 text-lg"></i> Top Escolas / Locais
+                </h2>
+                <div class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1">
+                    {% for nome_loc, qtd_loc in dados.top_locais %}
+                    <div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0">
+                        <span class="font-semibold text-slate-700 truncate" title="{{ nome_loc }}">{{ nome_loc }}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-extrabold shrink-0">{{ qtd_loc }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 py-8 text-center">Nenhum registro no filtro atual.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2 mb-3">
+                    <i class="ph-fill ph-briefcase text-rose-600 text-lg"></i> Top Funções / Cargos
+                </h2>
+                <div class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1">
+                    {% for nome_fn, qtd_fn in dados.top_funcoes %}
+                    <div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0">
+                        <span class="font-semibold text-slate-700 truncate" title="{{ nome_fn }}">{{ nome_fn }}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-extrabold shrink-0">{{ qtd_fn }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 py-8 text-center">Nenhum registro no filtro atual.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- FILTROS COMBINADOS E EXPORTAÇÕES -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="ph-fill ph-funnel text-[#0B5D3B] text-lg"></i> Filtros Avançados e Relatórios (TCE / Controladoria / RH)
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="abrirModalPDFExercicio()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                        <i class="ph ph-file-pdf text-base"></i> PDF Personalizado (Período / Escola / Função)
+                    </button>
+                    <a href="{{ url_for('servidores_exercicio_exportar_excel', ano=filtros.ano, situacao=filtros.situacao, secretaria_id=filtros.secretaria_id, local_trabalho=filtros.local_trabalho, funcao=filtros.funcao, tipo_vinculo=filtros.tipo_vinculo, motivo_desligamento=filtros.motivo_desligamento, dt_inicio_de=filtros.dt_inicio_de, dt_fim_ate=filtros.dt_fim_ate, busca=filtros.busca) }}"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                        <i class="ph ph-file-xls text-base"></i> Exportar Excel (TCE)
+                    </a>
+                </div>
+            </div>
+
+            <form method="GET" action="{{ url_for('servidores_exercicio_painel') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input type="hidden" name="ano" value="{{ filtros.ano }}">
+                <input type="hidden" name="situacao" value="{{ filtros.situacao }}">
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Buscar (Nome, CPF ou Portaria)</label>
+                    <input type="text" name="busca" value="{{ filtros.busca }}" placeholder="Digite nome ou CPF..."
+                           class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                </div>
+
+                {% if is_global_scope %}
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Secretaria</label>
+                    <select name="secretaria_id" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                        <option value="">Todas as Secretarias</option>
+                        {% for sec in secretarias %}
+                        <option value="{{ sec.id }}" {% if filtros.secretaria_id == sec.id|string %}selected{% endif %}>{{ sec.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Escola / Local de Trabalho</label>
+                    <select name="local_trabalho" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                        <option value="">Todas as Escolas / Locais</option>
+                        {% for loc in dados.opcoes_filtros.locais %}
+                        <option value="{{ loc }}" {% if filtros.local_trabalho == loc %}selected{% endif %}>{{ loc }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Função / Cargo</label>
+                    <select name="funcao" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                        <option value="">Todas as Funções</option>
+                        {% for fn in dados.opcoes_filtros.funcoes %}
+                        <option value="{{ fn }}" {% if filtros.funcao == fn %}selected{% endif %}>{{ fn }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tipo de Vínculo</label>
+                    <select name="tipo_vinculo" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                        <option value="">Todos os Vínculos</option>
+                        {% for v in dados.opcoes_filtros.vinculos %}
+                        <option value="{{ v }}" {% if filtros.tipo_vinculo == v %}selected{% endif %}>{{ v }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Motivo do Desligamento</label>
+                    <select name="motivo_desligamento" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                        <option value="">Todos os Motivos</option>
+                        {% for m in dados.opcoes_filtros.motivos %}
+                        <option value="{{ m }}" {% if filtros.motivo_desligamento == m %}selected{% endif %}>{{ m }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Entrada (A partir de)</label>
+                    <input type="date" name="dt_inicio_de" value="{{ filtros.dt_inicio_de }}"
+                           class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Saída / Término (Até)</label>
+                    <input type="date" name="dt_fim_ate" value="{{ filtros.dt_fim_ate }}"
+                           class="w-full border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:border-[#0B5D3B] outline-none">
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-end gap-2 pt-1">
+                    <a href="{{ url_for('servidores_exercicio_painel', ano=filtros.ano, situacao=filtros.situacao) }}"
+                       class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                        Limpar Filtros
+                    </a>
+                    <button type="submit"
+                            class="px-5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1.5">
+                        <i class="ph ph-magnifying-glass"></i> Aplicar Filtros
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- TABELA PRINCIPAL (SOMENTE LEITURA / INTEGRIDADE JURÍDICA) -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-lock-key text-slate-500"></i>
+                    <span class="text-xs font-bold text-slate-700">
+                        Registros Históricos Protegidos (Somente Leitura) — <strong>{{ dados.registros|length }}</strong> encontrado(s)
+                    </span>
+                </div>
+                <span class="text-[11px] text-slate-500 font-medium">
+                    Toda consulta a dossiê, emissão de certidão e recontratação é gravada na Auditoria Forense.
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs" id="tabelaExercicios">
+                    <thead class="bg-slate-50/80 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200/70">
+                        <tr>
+                            <th class="px-4 py-3">Exercício / Situação</th>
+                            <th class="px-4 py-3">Servidor / CPF</th>
+                            <th class="px-4 py-3">Escola / Lotação &amp; Função</th>
+                            <th class="px-4 py-3">Período Trabalhado</th>
+                            <th class="px-4 py-3">Motivo / Remuneração</th>
+                            <th class="px-4 py-3 text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in dados.registros %}
+                        <tr class="hover:bg-emerald-50/30 transition-colors"
+                            data-ano="{{ r.ano_exercicio }}"
+                            data-status="{{ r.status|e }}"
+                            data-nome="{{ r.nome|e }}"
+                            data-cpf="{{ r.cpf|e }}"
+                            data-rg="{{ r.rg|e }}"
+                            data-secretaria="{{ r.secretaria_nome|e }}"
+                            data-local="{{ r.local_trabalho_nome|e }}"
+                            data-funcao="{{ r.funcao_nome|e }}"
+                            data-vinculo="{{ r.tipo_vinculo|e }}"
+                            data-jornada="{{ r.jornada_trabalho|e }}"
+                            data-dt-inicio="{{ r.dt_inicio_br|e }}"
+                            data-dt-termino="{{ r.dt_termino_br|e }}"
+                            data-dt-inicio-iso="{{ r.dt_inicio_iso|e }}"
+                            data-dt-termino-iso="{{ r.dt_termino_iso|e }}"
+                            data-dias="{{ r.dias_trabalhados }}"
+                            data-tempo="{{ r.tempo_extenso|e }}"
+                            data-remuneracao="{{ r.remuneracao|e }}"
+                            data-remuneracao-val="{{ r.remuneracao_valor }}"
+                            data-portaria="{{ r.numero_portaria|e }}"
+                            data-motivo="{{ r.motivo_desligamento|e }}">
+                            <td class="px-4 py-3.5 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg font-extrabold text-[11px] bg-slate-900 text-white">
+                                    {{ r.ano_exercicio }}
+                                </span>
+                                <div class="mt-1">
+                                    {% if r.status == 'EXONERADO' %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">
+                                        <i class="ph-fill ph-x-circle"></i> Exonerado
+                                    </span>
+                                    {% elif r.status == 'ENCERRADO' %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">
+                                        <i class="ph-fill ph-clock-countdown"></i> Encerrado
+                                    </span>
+                                    {% else %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">
+                                        <i class="ph-fill ph-check-circle"></i> Ativo
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+
+                            <td class="px-4 py-3.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <a href="{{ url_for('servidor_exercicio_dossie', func_id=r.funcionario_id) }}"
+                                       class="font-extrabold text-slate-900 hover:text-[#0B5D3B] uppercase">
+                                        {{ r.nome }}
+                                    </a>
+                                    {% if r.qtd_exercicios_cpf > 1 %}
+                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9.5px] font-extrabold border border-indigo-200" title="Este CPF possui vínculos em múltiplos exercícios">
+                                        {{ r.qtd_exercicios_cpf }} exercícios
+                                    </span>
+                                    {% endif %}
+                                    {% if r.impedimento_ativo %}
+                                    <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-extrabold border border-amber-300 inline-flex items-center gap-0.5" title="Impedimento/quarentena até {{ r.impedimento_ate_br }}">
+                                        <i class="ph-fill ph-warning"></i> Quarentena até {{ r.impedimento_ate_br }}
+                                    </span>
+                                    {% elif r.tem_alerta_rh %}
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9.5px] font-bold border border-slate-200 inline-flex items-center gap-0.5" title="Possui observação restrita de RH">
+                                        <i class="ph ph-note"></i> Nota RH
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <span class="block text-[11px] font-mono text-slate-500 mt-0.5">{{ r.cpf }}</span>
+                                <span class="block text-[10px] text-slate-400">{{ r.secretaria_nome }}</span>
+                            </td>
+
+                            <td class="px-4 py-3.5">
+                                <span class="block font-bold text-slate-800">{{ r.local_trabalho_nome }}</span>
+                                <span class="block text-[11px] text-slate-600">{{ r.funcao_nome }}</span>
+                                <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                    {{ r.tipo_vinculo }} • {{ r.jornada_trabalho }}
+                                </span>
+                            </td>
+
+                            <td class="px-4 py-3.5 whitespace-nowrap">
+                                <div class="font-mono font-bold text-slate-800 text-[11px]">
+                                    {{ r.dt_inicio_br }} <span class="text-slate-400">→</span> {{ r.dt_termino_br }}
+                                </div>
+                                <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 text-[10px] font-bold">
+                                    {{ r.tempo_extenso }} ({{ r.dias_trabalhados }}d)
+                                </span>
+                            </td>
+
+                            <td class="px-4 py-3.5">
+                                <span class="block font-semibold text-slate-700 max-w-[210px] truncate" title="{{ r.motivo_desligamento }}">
+                                    {{ r.motivo_desligamento }}
+                                </span>
+                                <span class="block text-[11px] font-extrabold text-emerald-700 mt-0.5">{{ r.remuneracao }}</span>
+                                {% if r.numero_portaria and r.numero_portaria != '---' %}
+                                <span class="block text-[10px] text-slate-400 font-mono">Ref.: {{ r.numero_portaria }}</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="px-4 py-3.5 whitespace-nowrap text-center">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <a href="{{ url_for('servidor_exercicio_dossie', func_id=r.funcionario_id) }}"
+                                       class="px-2.5 py-1.5 rounded-lg bg-[#0B5D3B] hover:bg-[#094a2f] text-white font-bold text-[11px] inline-flex items-center gap-1 transition shadow-sm"
+                                       title="Abrir Dossiê Completo, Movimentações, Documentos e Recontratação">
+                                        <i class="ph ph-folder-user"></i> Dossiê
+                                    </a>
+                                    {% if has_perm('emitir_certidao_tempo_servico') %}
+                                    <button type="button"
+                                            onclick="abrirModalCertidaoRapida('{{ r.funcionario_id }}', '{{ r.nome|e }}', '{{ r.ano_exercicio }}')"
+                                            class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px] inline-flex items-center gap-1 transition"
+                                            title="Emitir Certidão de Tempo de Serviço (PDF + QR Code)">
+                                        <i class="ph ph-certificate"></i> CTS
+                                    </button>
+                                    {% endif %}
+                                    {% if r.rescisao_id %}
+                                    <a href="{{ url_for('reimprimir_rescisao', id=r.rescisao_id) }}" target="_blank"
+                                       class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+                                       title="2ª Via do Termo de Rescisão">
+                                        <i class="ph ph-printer text-sm"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center">
+                                <i class="ph ph-archive text-4xl text-slate-300 mb-2 block"></i>
+                                <p class="text-sm font-bold text-slate-700">Nenhum servidor encontrado para os filtros selecionados.</p>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Quando um servidor passar pela Rescisão Contratual ou Virada de Exercício, seu histórico completo será arquivado aqui automaticamente.
+                                </p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL: PDF PERSONALIZADO DE SERVIDORES POR EXERCÍCIO -->
+    <div id="modalPDFExercicio" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm p-4"
+         onclick="if(event.target === this) fecharModalPDFExercicio()">
+        <div class="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center pb-3.5 border-b border-slate-100">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="ph-fill ph-sliders text-indigo-600 text-xl"></i> Relatório PDF — Servidores por Exercício
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Personalize as colunas e refine o período, escola ou função antes de gerar o PDF oficial.</p>
+                </div>
+                <button type="button" onclick="fecharModalPDFExercicio()" class="text-slate-400 hover:text-slate-800 p-1">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="py-4 overflow-y-auto space-y-4 flex-1 custom-scroll pr-1">
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 space-y-3">
+                    <span class="block text-[11px] font-extrabold uppercase text-indigo-900">Filtros Rápidos do Relatório</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Escola / Local</label>
+                            <select id="pdf_ex_local" class="w-full border border-slate-300 bg-white rounded-lg p-2 text-xs font-semibold">
+                                <option value="TODAS">TODAS AS ESCOLAS / LOCAIS</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Função / Cargo</label>
+                            <select id="pdf_ex_funcao" class="w-full border border-slate-300 bg-white rounded-lg p-2 text-xs font-semibold">
+                                <option value="TODAS">TODAS AS FUNÇÕES</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Data de Entrada (A partir de)</label>
+                            <input type="date" id="pdf_ex_dt_ini" value="{{ filtros.dt_inicio_de }}" class="w-full border border-slate-300 bg-white rounded-lg p-2 text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Data de Saída / Término (Até)</label>
+                            <input type="date" id="pdf_ex_dt_fim" value="{{ filtros.dt_fim_ate }}" class="w-full border border-slate-300 bg-white rounded-lg p-2 text-xs font-semibold">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="block text-[11px] font-extrabold uppercase text-slate-500 mb-2">Colunas do Relatório</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">
+                        <label class="flex items-center gap-2 opacity-80"><input type="checkbox" checked disabled class="w-4 h-4"> Nome Completo *</label>
+                        <label class="flex items-center gap-2 opacity-80"><input type="checkbox" checked disabled class="w-4 h-4"> CPF *</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_ano" checked class="w-4 h-4 text-indigo-600"> Exercício (Ano)</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_status" checked class="w-4 h-4 text-indigo-600"> Situação</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_local" checked class="w-4 h-4 text-indigo-600"> Escola / Local de Trabalho</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_funcao" checked class="w-4 h-4 text-indigo-600"> Função / Cargo</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_periodo" checked class="w-4 h-4 text-indigo-600"> Período (Entrada a Saída)</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_dias" checked class="w-4 h-4 text-indigo-600"> Tempo / Dias Trabalhados</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_vinculo" checked class="w-4 h-4 text-indigo-600"> Tipo de Vínculo</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_motivo" checked class="w-4 h-4 text-indigo-600"> Motivo do Desligamento</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_remuneracao" class="w-4 h-4 text-indigo-600"> Remuneração (c/ Totalização)</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_jornada" class="w-4 h-4 text-indigo-600"> Jornada de Trabalho</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_portaria" class="w-4 h-4 text-indigo-600"> Nº Contrato / Portaria</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="chk_ex_secretaria" class="w-4 h-4 text-indigo-600"> Secretaria</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onclick="fecharModalPDFExercicio()" class="w-1/2 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                    Cancelar
+                </button>
+                <button type="button" onclick="gerarPDFExercicio()" class="w-1/2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-md">
+                    <i class="ph ph-file-pdf text-base"></i> Gerar PDF Oficial
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EMITIR CERTIDÃO DE TEMPO DE SERVIÇO RÁPIDA -->
+    <div id="modalCertidaoRapida" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm p-4"
+         onclick="if(event.target === this) fecharModalCertidaoRapida()">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="ph-fill ph-certificate text-indigo-600 text-xl"></i> Emitir Certidão de Tempo de Serviço
+                </h3>
+                <button type="button" onclick="fecharModalCertidaoRapida()" class="text-slate-400 hover:text-slate-700"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <p id="ctsRapidaNome" class="text-xs font-extrabold text-[#0B5D3B] uppercase mb-4"></p>
+
+            <form id="formCertidaoRapida" method="POST" target="_blank" class="space-y-3.5">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Abrangência da Certidão</label>
+                    <select name="ano_filtro" id="ctsRapidaAno" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 text-xs font-bold">
+                        <option value="">Todos os exercícios trabalhados no município (Consolidado)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Finalidade</label>
+                    <select name="finalidade" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 text-xs font-bold">
+                        {% for fin in finalidades_certidao %}
+                        <option value="{{ fin }}">{{ fin }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Observação Adicional (Opcional)</label>
+                    <textarea name="observacao" rows="2" placeholder="Ex.: Para fins de averbação junto ao INSS..."
+                              class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 text-xs"></textarea>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="fecharModalCertidaoRapida()" class="w-1/2 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">Cancelar</button>
+                    <button type="submit" onclick="setTimeout(fecharModalCertidaoRapida, 200)" class="w-1/2 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5">
+                        <i class="ph ph-printer"></i> Gerar Certidão
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ÁREA OCULTA PARA RENDERIZAÇÃO DO PDF OFICIAL -->
+    <div id="pdf-ex-report">
+        <div style="display:flex; align-items:center; justify-content:space-between; border-bottom: 2px solid #0B3D2E; padding-bottom: 8px; margin-bottom: 10px;">
+            <div style="display:flex; align-items:center; gap: 10px;">
+                <img src="{{ url_for('static', filename='logo.jpg') }}" style="height: 44px; width: auto; object-fit: contain;">
+                <div>
+                    <div style="font-size: 11pt; font-weight: 800; color: #0B3D2E; text-transform: uppercase;">
+                        PREFEITURA MUNICIPAL — GESTOOR 360 (RH)
+                    </div>
+                    <div id="pdf-ex-subtitle" style="font-size: 8pt; font-weight: 700; color: #334155; margin-top: 2px;">
+                        RELATÓRIO DE SERVIDORES POR EXERCÍCIO
+                    </div>
+                </div>
+            </div>
+            <div style="text-align: right; font-size: 7.5pt; color: #475569;">
+                <div><strong>Emissão:</strong> {{ hoje_br }}</div>
+                <div id="pdf-ex-count" style="font-weight: 800; color: #0B3D2E;">TOTAL: 0 REGISTROS</div>
+            </div>
+        </div>
+
+        <div id="pdf-ex-table-container"></div>
+
+        <div id="pdf-ex-totals" style="margin-top: 8px; font-size: 7.8pt; font-weight: 700; color: #0f172a; text-align: right;"></div>
+
+        {% set assinatura_gestor = assinatura_relatorio %}
+        {% include '_bloco_assinatura_secretaria.html' %}
+    </div>
+
+    <script>
+        // Gráfico Comparativo Ano a Ano
+        const compData = {{ dados.comparativo_anos | tojson }};
+        const ctxComp = document.getElementById('chartComparativoExercicios');
+        if (ctxComp) {
+            new Chart(ctxComp, {
+                type: 'bar',
+                data: {
+                    labels: compData.map(c => String(c.ano)),
+                    datasets: [
+                        {
+                            label: 'Exonerados / Encerrados',
+                            data: compData.map(c => c.exonerados + c.encerrados),
+                            backgroundColor: '#e11d48',
+                            borderRadius: 6,
+                        },
+                        {
+                            label: 'Ativos no Exercício',
+                            data: compData.map(c => c.ativos),
+                            backgroundColor: '#16804B',
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        function abrirModalCertidaoRapida(funcId, nome, ano) {
+            const modal = document.getElementById('modalCertidaoRapida');
+            const form = document.getElementById('formCertidaoRapida');
+            const selAno = document.getElementById('ctsRapidaAno');
+            document.getElementById('ctsRapidaNome').textContent = nome;
+            form.action = `/admin/servidores_exercicio/servidor/${funcId}/certidao`;
+            selAno.innerHTML = `<option value="">Todos os exercícios trabalhados no município (Consolidado)</option>
+                                <option value="${ano}">Somente exercício ${ano}</option>`;
+            modal.classList.remove('hidden');
+        }
+        function fecharModalCertidaoRapida() {
+            document.getElementById('modalCertidaoRapida').classList.add('hidden');
+        }
+
+        function abrirModalPDFExercicio() {
+            const rows = Array.from(document.querySelectorAll('#tabelaExercicios tbody tr[data-nome]'));
+            const locais = new Set();
+            const funcoes = new Set();
+            rows.forEach(tr => {
+                if (tr.dataset.local && tr.dataset.local !== 'Não Definido') locais.add(tr.dataset.local);
+                if (tr.dataset.funcao && tr.dataset.funcao !== 'Não Definido') funcoes.add(tr.dataset.funcao);
+            });
+
+            const selLoc = document.getElementById('pdf_ex_local');
+            selLoc.innerHTML = '<option value="TODAS">TODAS AS ESCOLAS / LOCAIS</option>';
+            Array.from(locais).sort().forEach(l => {
+                const o = document.createElement('option');
+                o.value = l; o.textContent = l;
+                selLoc.appendChild(o);
+            });
+
+            const selFn = document.getElementById('pdf_ex_funcao');
+            selFn.innerHTML = '<option value="TODAS">TODAS AS FUNÇÕES</option>';
+            Array.from(funcoes).sort().forEach(f => {
+                const o = document.createElement('option');
+                o.value = f; o.textContent = f;
+                selFn.appendChild(o);
+            });
+
+            document.getElementById('modalPDFExercicio').classList.remove('hidden');
+        }
+
+        function fecharModalPDFExercicio() {
+            document.getElementById('modalPDFExercicio').classList.add('hidden');
+        }
+
+        function fmtIsoBr(s) {
+            if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '';
+            const [a, m, d] = s.split('-');
+            return `${d}/${m}/${a}`;
+        }
+
+        function fmtBrl(v) {
+            return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function gerarPDFExercicio() {
+            const localSel = document.getElementById('pdf_ex_local').value;
+            const funcaoSel = document.getElementById('pdf_ex_funcao').value;
+            const dtIni = document.getElementById('pdf_ex_dt_ini').value.trim();
+            const dtFim = document.getElementById('pdf_ex_dt_fim').value.trim();
+
+            if (dtIni && dtFim && dtIni > dtFim) {
+                alert('A data de entrada não pode ser maior que a data de saída/término.');
+                return;
+            }
+
+            fecharModalPDFExercicio();
+
+            let rows = Array.from(document.querySelectorAll('#tabelaExercicios tbody tr[data-nome]'));
+            if (localSel !== 'TODAS') rows = rows.filter(tr => tr.dataset.local === localSel);
+            if (funcaoSel !== 'TODAS') rows = rows.filter(tr => tr.dataset.funcao === funcaoSel);
+            if (dtIni) rows = rows.filter(tr => tr.dataset.dtInicioIso && tr.dataset.dtInicioIso >= dtIni);
+            if (dtFim) rows = rows.filter(tr => tr.dataset.dtTerminoIso && tr.dataset.dtTerminoIso <= dtFim);
+
+            const cols = [
+                { fixed: true, label: 'Nome Completo', val: tr => tr.dataset.nome, style: 'font-weight:700;' },
+                { fixed: true, label: 'CPF', val: tr => tr.dataset.cpf, style: 'white-space:nowrap;font-family:monospace;text-align:center;' },
+                { id: 'chk_ex_ano', label: 'Exercício', val: tr => tr.dataset.ano, style: 'text-align:center;font-weight:700;' },
+                { id: 'chk_ex_status', label: 'Situação', val: tr => tr.dataset.status, style: 'text-align:center;' },
+                { id: 'chk_ex_secretaria', label: 'Secretaria', val: tr => tr.dataset.secretaria },
+                { id: 'chk_ex_local', label: 'Escola / Local', val: tr => tr.dataset.local },
+                { id: 'chk_ex_funcao', label: 'Função / Cargo', val: tr => tr.dataset.funcao },
+                { id: 'chk_ex_vinculo', label: 'Vínculo', val: tr => tr.dataset.vinculo, style: 'text-align:center;' },
+                { id: 'chk_ex_jornada', label: 'Jornada', val: tr => tr.dataset.jornada, style: 'text-align:center;' },
+                { id: 'chk_ex_periodo', label: 'Período (Entrada / Saída)', val: tr => `${tr.dataset.dtInicio} a ${tr.dataset.dtTermino}`, style: 'white-space:nowrap;text-align:center;' },
+                { id: 'chk_ex_dias', label: 'Dias / Tempo', val: tr => `${tr.dataset.dias}d (${tr.dataset.tempo})`, style: 'white-space:nowrap;text-align:center;' },
+                { id: 'chk_ex_motivo', label: 'Motivo Deslig.', val: tr => tr.dataset.motivo },
+                { id: 'chk_ex_portaria', label: 'Contrato / Portaria', val: tr => tr.dataset.portaria, style: 'text-align:center;' },
+                { id: 'chk_ex_remuneracao', label: 'Remuneração', val: tr => tr.dataset.remuneracao, style: 'white-space:nowrap;text-align:right;' }
+            ].filter(c => c.fixed || (document.getElementById(c.id) && document.getElementById(c.id).checked));
+
+            const parts = ['EXERCÍCIO: {{ filtros.ano }}'];
+            if (localSel !== 'TODAS') parts.push(`ESCOLA: ${localSel.toUpperCase()}`);
+            if (funcaoSel !== 'TODAS') parts.push(`FUNÇÃO: ${funcaoSel.toUpperCase()}`);
+            if (dtIni && dtFim) parts.push(`PERÍODO: ${fmtIsoBr(dtIni)} A ${fmtIsoBr(dtFim)}`);
+            else if (dtIni) parts.push(`ENTRADA A PARTIR DE: ${fmtIsoBr(dtIni)}`);
+            else if (dtFim) parts.push(`SAÍDA ATÉ: ${fmtIsoBr(dtFim)}`);
+
+            document.getElementById('pdf-ex-subtitle').textContent = `RELATÓRIO DE SERVIDORES POR EXERCÍCIO (${parts.join(' | ')})`;
+            document.getElementById('pdf-ex-count').textContent = `TOTAL: ${rows.length} REGISTRO(S)`;
+
+            const table = document.createElement('table');
+            table.className = 'pdf-ex-table';
+            const thead = document.createElement('thead');
+            const trH = document.createElement('tr');
+            cols.forEach(c => {
+                const th = document.createElement('th');
+                th.textContent = c.label;
+                if (c.style) th.style.cssText = c.style;
+                trH.appendChild(th);
+            });
+            thead.appendChild(trH);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            let somaDias = 0;
+            let somaRem = 0;
+            if (rows.length > 0) {
+                rows.forEach(trDom => {
+                    somaDias += parseInt(trDom.dataset.dias || '0', 10);
+                    somaRem += parseFloat(trDom.dataset.remuneracaoVal || '0');
+                    const tr = document.createElement('tr');
+                    cols.forEach(c => {
+                        const td = document.createElement('td');
+                        td.textContent = c.val(trDom) || '---';
+                        if (c.style) td.style.cssText = c.style;
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } else {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = cols.length;
+                td.style.textAlign = 'center';
+                td.textContent = 'Nenhum registro encontrado para os critérios selecionados.';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+            table.appendChild(tbody);
+
+            const container = document.getElementById('pdf-ex-table-container');
+            container.innerHTML = '';
+            container.appendChild(table);
+
+            let resumoTxt = `Total de Dias Acumulados: ${somaDias} dia(s)`;
+            if (document.getElementById('chk_ex_remuneracao')?.checked) {
+                resumoTxt += `  |  Soma Remuneração de Referência: ${fmtBrl(somaRem)}`;
+            }
+            document.getElementById('pdf-ex-totals').textContent = resumoTxt;
+
+            const pdfWindow = window.open('', '_blank');
+            if (pdfWindow) {
+                pdfWindow.document.write('<title>Relatório Servidores por Exercício</title><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;background:#f9fafb;"><div style="text-align:center;"><h2>Gerando Relatório PDF...</h2><p style="color:#666;">Aguarde um instante.</p></div></body>');
+                pdfWindow.document.close();
+            }
+
+            const el = document.getElementById('pdf-ex-report');
+            const loading = document.getElementById('loading-pdf');
+            loading.style.display = 'flex';
+            el.style.display = 'block';
+
+            setTimeout(() => {
+                html2pdf().set({
+                    margin: [6, 6, 6, 6],
+                    filename: 'servidores_por_exercicio.pdf',
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                }).from(el).outputPdf('bloburl').then(url => {
+                    if (pdfWindow) pdfWindow.location.href = url;
+                    else window.open(url, '_blank');
+                    el.style.display = 'none';
+                    loading.style.display = 'none';
+                }).catch(err => {
+                    console.error(err);
+                    if (pdfWindow) pdfWindow.close();
+                    alert('Erro ao gerar o PDF.');
+                    el.style.display = 'none';
+                    loading.style.display = 'none';
+                });
+            }, 250);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certidão de Tempo de Serviço Nº {{ cert.numero_certidao }} — {{ cert.nome_servidor }}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 14mm 16mm;
+        }
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .folha-a4 {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto;
+            background: #ffffff;
+            padding: 16mm 18mm;
+            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
+            box-sizing: border-box;
+            position: relative;
+        }
+        .sans {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+        }
+        .cts-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            font-size: 9pt;
+        }
+        .cts-table th {
+            background: #0B3D2E;
+            color: #ffffff;
+            padding: 6px 6px;
+            border: 1px solid #0B3D2E;
+            text-transform: uppercase;
+            font-size: 7.5pt;
+            text-align: left;
+        }
+        .cts-table td {
+            padding: 6px 6px;
+            border: 1px solid #cbd5e1;
+            vertical-align: middle;
+        }
+        .cts-table tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        @media print {
+            body { background: #ffffff; }
+            .no-print { display: none !important; }
+            .folha-a4 {
+                width: auto;
+                min-height: auto;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA DE AÇÕES (OCULTA NA IMPRESSÃO) -->
+    <div class="no-print sans bg-slate-900 text-white py-3 px-4 sticky top-0 z-40 shadow-md">
+        <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs">
+                <i class="ph-fill ph-certificate text-amber-400 text-lg"></i>
+                <span class="font-bold">Certidão de Tempo de Serviço Nº {{ cert.numero_certidao }}</span>
+                <span class="px-2 py-0.5 rounded bg-white/10 font-mono text-[11px]">{{ cert.codigo_validacao }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ url_for('servidor_exercicio_dossie', func_id=cert.funcionario_id) }}"
+                   class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                    <i class="ph ph-arrow-left"></i> Voltar ao Dossiê
+                </a>
+                <button type="button" onclick="window.print()"
+                        class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow transition">
+                    <i class="ph ph-printer text-base"></i> Imprimir / Salvar PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DOCUMENTO OFICIAL A4 -->
+    <div class="folha-a4">
+        <!-- CABEÇALHO INSTITUCIONAL -->
+        <div style="display:flex; align-items:center; justify-content:space-between; border-bottom: 2.5px solid #0B3D2E; padding-bottom: 10px;">
+            <div style="display:flex; align-items:center; gap: 12px;">
+                <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Brasão" style="height: 62px; width: auto; object-fit: contain;">
+                <div class="sans">
+                    <div style="font-size: 9pt; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">
+                        Estado do {{ municipio.uf if municipio and municipio.uf else 'PI' }}
+                    </div>
+                    <div style="font-size: 13pt; font-weight: 800; color: #0B3D2E; text-transform: uppercase;">
+                        {{ municipio.nome if municipio else 'PREFEITURA MUNICIPAL' }}
+                    </div>
+                    <div style="font-size: 9.5pt; font-weight: 700; color: #1e293b; text-transform: uppercase;">
+                        {{ secretaria.nome if secretaria else 'SETOR DE RECURSOS HUMANOS' }}
+                    </div>
+                    {% if municipio and municipio.cnpj %}
+                    <div style="font-size: 7.5pt; color: #64748b;">CNPJ: {{ municipio.cnpj }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="sans" style="text-align: right;">
+                <div style="font-size: 7.5pt; text-transform: uppercase; font-weight: 700; color: #64748b;">Documento Oficial</div>
+                <div style="font-size: 12pt; font-weight: 800; color: #0B3D2E;">Nº {{ cert.numero_certidao }}</div>
+                <div style="font-size: 7.5pt; font-family: monospace; color: #334155;">Cód.: {{ cert.codigo_validacao }}</div>
+            </div>
+        </div>
+
+        <!-- TÍTULO -->
+        <div style="text-align: center; margin: 20px 0 16px;">
+            <h1 class="sans" style="font-size: 14pt; font-weight: 800; letter-spacing: 1px; color: #0f172a; text-transform: uppercase; text-decoration: underline;">
+                CERTIDÃO DE TEMPO DE SERVIÇO
+            </h1>
+            <p class="sans" style="font-size: 8.5pt; color: #475569; margin-top: 4px; font-weight: 600;">
+                {% if cert.ano_filtro %}Referente ao Exercício {{ cert.ano_filtro }}{% else %}Histórico Consolidado de Exercícios no Município{% endif %}
+            </p>
+        </div>
+
+        <!-- CORPO DA CERTIDÃO -->
+        <div style="font-size: 10.5pt; line-height: 1.75; text-align: justify;">
+            <p>
+                <strong>CERTIFICAMOS</strong>, para os devidos fins de direito e a pedido da parte interessada,
+                {% if cert.finalidade %}especificamente para <strong>{{ cert.finalidade }}</strong>,{% endif %}
+                que, revendo os assentamentos funcionais e o arquivo histórico do sistema de Gestão de Recursos Humanos desta
+                <strong>{{ secretaria.nome if secretaria else 'Administração Municipal' }}</strong>,
+                consta que <strong>{{ cert.nome_servidor | upper }}</strong>,
+                portador(a) do CPF nº <strong>{{ cert.cpf or '---' }}</strong>{% if cert.rg %} e RG nº <strong>{{ cert.rg }}</strong>{% endif %},
+                prestou serviços a este Órgão Público nos períodos discriminados na tabela abaixo:
+            </p>
+        </div>
+
+        <!-- TABELA DE PERÍODOS -->
+        <table class="cts-table sans">
+            <thead>
+                <tr>
+                    <th style="text-align:center;">Exercício</th>
+                    <th>Função / Cargo</th>
+                    <th>Lotação / Unidade</th>
+                    <th style="text-align:center;">Vínculo</th>
+                    <th style="text-align:center;">Início</th>
+                    <th style="text-align:center;">Término</th>
+                    <th style="text-align:center;">Dias</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in periodos %}
+                <tr>
+                    <td style="text-align:center; font-weight: 700;">{{ p.ano_exercicio }}</td>
+                    <td style="font-weight: 600;">{{ p.funcao }}</td>
+                    <td>{{ p.local_trabalho }}</td>
+                    <td style="text-align:center;">{{ p.tipo_vinculo }}</td>
+                    <td style="text-align:center; font-family: monospace;">{{ p.dt_inicio_br }}</td>
+                    <td style="text-align:center; font-family: monospace;">{{ p.dt_termino_br }}</td>
+                    <td style="text-align:center; font-weight: 700;">{{ p.dias }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- RESUMO DE TEMPO TOTAL LÍQUIDO -->
+        <div class="sans" style="margin-top: 14px; padding: 11px 14px; background: #f0fdf4; border: 1.5px solid #16804B; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 7.5pt; font-weight: 800; color: #0B5D3B; text-transform: uppercase;">
+                    Tempo Total Líquido de Efetivo Exercício (sem sobreposição)
+                </div>
+                <div style="font-size: 11.5pt; font-weight: 800; color: #0f172a; margin-top: 2px;">
+                    {{ cert.tempo_extenso }}
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 7.5pt; font-weight: 700; color: #475569; text-transform: uppercase;">Total em Dias</div>
+                <div style="font-size: 13pt; font-weight: 800; color: #0B3D2E;">{{ cert.total_dias }} dias</div>
+            </div>
+        </div>
+
+        {% if cert.observacao %}
+        <div class="sans" style="margin-top: 12px; font-size: 8.5pt; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px;">
+            <strong>Observações:</strong> {{ cert.observacao }}
+        </div>
+        {% endif %}
+
+        <p style="font-size: 10pt; line-height: 1.7; text-align: justify; margin-top: 14px;">
+            O referido é verdade e dou fé. Por ser expressão da verdade, firmo a presente Certidão para que produza seus efeitos legais.
+        </p>
+
+        <p style="font-size: 10pt; text-align: right; margin-top: 16px;">
+            {{ municipio.nome if municipio else 'Município' }}/{{ municipio.uf if municipio and municipio.uf else 'PI' }},
+            {{ emitido_br.strftime('%d/%m/%Y') }}.
+        </p>
+
+        <!-- BLOCO DE ASSINATURA OFICIAL -->
+        <div class="sans" style="margin-top: 18px;">
+            {% if assinatura_gestor %}
+            {% include '_bloco_assinatura_secretaria.html' %}
+            {% else %}
+            <div style="text-align:center; margin-top: 42px;">
+                <div style="display:inline-block; min-width: 280px; border-top: 1px solid #0f172a; padding-top: 6px;">
+                    <div style="font-size: 9pt; font-weight: 800; text-transform: uppercase;">Responsável pelo Setor de Recursos Humanos</div>
+                    <div style="font-size: 8pt; color: #475569;">{{ secretaria.nome if secretaria else '' }}</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- RODAPÉ DE AUTENTICIDADE DIGITAL + QR CODE -->
+        <div class="sans" style="margin-top: 26px; padding-top: 12px; border-top: 1.5px dashed #94a3b8; display: flex; align-items: center; justify-content: space-between; gap: 14px; page-break-inside: avoid;">
+            <div style="flex: 1; font-size: 7.5pt; color: #334155; line-height: 1.45;">
+                <div style="font-weight: 800; color: #0B3D2E; text-transform: uppercase; margin-bottom: 2px;">
+                    Autenticidade Digital Verificável — Gestoor 360
+                </div>
+                <div>
+                    A autenticidade desta Certidão pode ser conferida apontando a câmera para o QR Code ao lado ou acessando
+                    <strong>{{ validar_url }}</strong> com o código <strong>{{ cert.codigo_validacao }}</strong>.
+                </div>
+                <div style="font-family: monospace; font-size: 6.8pt; color: #64748b; margin-top: 3px; word-break: break-all;">
+                    SHA-256: {{ cert.hash_sha256 }}
+                </div>
+            </div>
+            {% if qrcode_uri %}
+            <div style="text-align: center; shrink: 0;">
+                <img src="{{ qrcode_uri }}" alt="QR Code Validação" style="width: 78px; height: 78px; border: 1px solid #cbd5e1; padding: 3px; border-radius: 6px; background: #fff;">
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</body>
+</html>

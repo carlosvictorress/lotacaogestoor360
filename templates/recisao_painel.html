@@ -35,9 +35,16 @@
                 <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 mt-2">Rescisão Contratual</h1>
                 <p class="text-slate-500 text-sm mt-0.5 font-medium">Gestão automatizada de desligamentos e termos de baixa</p>
             </div>
-            <a href="{{ url_for('admin_dashboard') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white shadow-sm border border-slate-200 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all hover:shadow-md self-start sm:self-center">
-                <i class="ph ph-arrow-left font-bold"></i> Painel Admin
-            </a>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                {% if has_perm('view_servidores_exercicio') %}
+                <a href="{{ url_for('servidores_exercicio_painel') }}" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm text-sm font-bold transition-all">
+                    <i class="ph ph-archive text-base"></i> Servidores por Exercício
+                </a>
+                {% endif %}
+                <a href="{{ url_for('admin_dashboard') }}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white shadow-sm border border-slate-200 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all hover:shadow-md">
+                    <i class="ph ph-arrow-left font-bold"></i> Painel Admin
+                </a>
+            </div>
         </div>
 
         <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200/60 fade-in" style="animation-delay: 0.1s;">
@@ -109,6 +116,21 @@
                     </div>
                 </div>
 
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1.5">Motivo do Desligamento (Arquivo Exercício)</label>
+                        <select name="motivo_desligamento" class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-purple-500 outline-none transition-all">
+                            {% for m in motivos_desligamento %}
+                            <option value="{{ m }}">{{ m }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1.5">Quarentena / Impedimento até (Opcional)</label>
+                        <input type="date" name="impedimento_recontratacao_ate" class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-amber-500 outline-none transition-all">
+                    </div>
+                </div>
+
                 <div id="containerServidoresMassa" class="hidden space-y-3 pt-2">
                     <div class="flex items-center justify-between bg-slate-100/80 p-3.5 rounded-2xl border border-slate-200/50">
                         <span class="text-xs font-extrabold text-slate-700 uppercase" id="lblQtdServidoresMassa">Servidores Encontrados: 0</span>
@@ -158,7 +180,7 @@
                         <tr class="linha-historico hover:bg-slate-50/40 transition-colors">
                             <td class="px-6 md:px-8 py-4.5">
                                 <span class="block font-bold text-slate-900 uppercase tracking-tight">{{ h.nome }}</span>
-                                <span class="text-[11px] text-slate-400 font-mono block mt-0.5">{{ h.cpf }}</span>
+                                <span class="text-[11px] text-slate-400 font-mono block mt-0.5">{{ h.cpf }}{% if h.motivo_desligamento %} • {{ h.motivo_desligamento }}{% endif %}</span>
                             </td>
                             <td class="px-6 md:px-8 py-4.5 text-slate-500 font-medium text-xs">
                                 <span class="bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{{ h.data_inicio.strftime('%d/%m/%Y') }}</span>
@@ -170,6 +192,12 @@
                             </td>
                             <td class="px-6 md:px-8 py-4.5">
                                 <div class="flex items-center justify-center gap-2">
+                                    {% if h.funcionario_id and has_perm('view_servidores_exercicio') %}
+                                    <a href="{{ url_for('servidor_exercicio_dossie', func_id=h.funcionario_id) }}"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold shadow-sm transition-all">
+                                        <i class="ph ph-folder-user text-sm"></i> Dossiê
+                                    </a>
+                                    {% endif %}
                                     <button onclick="abrirModalEditarDados('{{ h.id }}', '{{ h.nome }}', '{{ h.rg or '' }}', '{{ h.endereco or '' }}', '{{ h.num_contrato or '' }}')"
                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-bold hover:bg-slate-50 shadow-sm transition-all">
                                         <i class="ph ph-printer text-sm text-slate-500"></i> Termo
@@ -185,30 +213,58 @@
     </div>
 
     <div id="modalRecisao" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm transition-all p-4">
-        <div class="bg-white p-6 md:p-8 rounded-[32px] w-full max-w-md shadow-2xl border border-slate-100 transform transition-all duration-300">
-            <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-5 mx-auto shadow-inner">
+        <div class="bg-white p-6 md:p-8 rounded-[32px] w-full max-w-lg shadow-2xl border border-slate-100 transform transition-all duration-300 max-h-[92vh] overflow-y-auto custom-scroll">
+            <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-4 mx-auto shadow-inner">
                 <i class="ph ph-calendar-x text-2xl font-bold"></i>
             </div>
-            <h3 class="text-xl font-extrabold mb-1 text-center text-slate-900">Confirmar Período</h3>
-            <p class="text-slate-400 text-xs text-center mb-6 font-medium">Valide as datas contratuais para a emissão oficial do documento.</p>
+            <h3 class="text-xl font-extrabold mb-1 text-center text-slate-900">Confirmar Rescisão e Arquivamento</h3>
+            <p class="text-slate-400 text-xs text-center mb-5 font-medium">Os dados do servidor serão preservados integralmente no módulo <strong>Servidores por Exercício</strong>.</p>
             
-            <form action="{{ url_for('processar_recisao') }}" method="POST" class="space-y-5">
+            <form action="{{ url_for('processar_recisao') }}" method="POST" class="space-y-4">
                 <input type="hidden" name="id_funcionario" id="input_func_id">
-                <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="space-y-1.5">
                         <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-0.5">Data de Início (Contratação)</label>
-                        <input type="date" name="data_inicio" required class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-sm font-bold text-slate-800 focus:bg-white focus:border-blue-500 outline-none premium-input transition-all">
+                        <input type="date" name="data_inicio" required class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-800 focus:bg-white focus:border-blue-500 outline-none premium-input transition-all">
                     </div>
                     <div class="space-y-1.5">
                         <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-0.5">Data de Saída (Desligamento)</label>
-                        <input type="date" name="data_saida" required class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-sm font-bold text-slate-800 focus:bg-white focus:border-rose-500 outline-none premium-input transition-all">
+                        <input type="date" name="data_saida" required class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-800 focus:bg-white focus:border-rose-500 outline-none premium-input transition-all">
                     </div>
                 </div>
-                <div class="flex flex-col gap-2 pt-4">
+                <div class="space-y-1.5">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-0.5">Motivo do Desligamento</label>
+                    <select name="motivo_desligamento" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-blue-500 outline-none">
+                        {% for m in motivos_desligamento %}
+                        <option value="{{ m }}">{{ m }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <details class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 text-xs">
+                    <summary class="font-bold text-amber-900 cursor-pointer select-none flex items-center gap-1.5">
+                        <i class="ph-fill ph-shield-warning text-amber-600 text-base"></i>
+                        Opções Restritas de RH: Quarentena / Observação Interna (Opcional)
+                    </summary>
+                    <div class="space-y-3 mt-3">
+                        <div>
+                            <label class="text-[10px] font-bold text-amber-900/70 uppercase block mb-1">Impedimento / Quarentena para Recontratação até</label>
+                            <input type="date" name="impedimento_recontratacao_ate" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-amber-900/70 uppercase block mb-1">Motivo do Impedimento (se houver)</label>
+                            <input type="text" name="motivo_impedimento" placeholder="Ex.: Intervalo legal para recontratação" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs font-semibold text-slate-800 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-amber-900/70 uppercase block mb-1">Observação Interna Confidencial (RH)</label>
+                            <textarea name="observacao_restrita_rh" rows="2" placeholder="Ex.: Pendência de entrega de material ou observação administrativa..." class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs text-slate-800 outline-none"></textarea>
+                        </div>
+                    </div>
+                </details>
+                <div class="flex flex-col gap-2 pt-3">
                     <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white p-3.5 rounded-xl font-bold text-sm shadow-lg shadow-rose-600/10 transition-all active:scale-[0.98]">
                         Confirmar Baixa e Gerar Termo
                     </button>
-                    <button type="button" onclick="fecharModal()" class="w-full p-3 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors">
+                    <button type="button" onclick="fecharModal()" class="w-full p-2.5 text-sm font-semibold text-slate-400 hover:text-slate-600 transition-colors">
                         Cancelar Operação
                     </button>
                 </div>

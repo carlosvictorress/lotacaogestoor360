@@ -122,11 +122,15 @@ PERMISSIONS: Dict[str, set] = {
     # Organograma
     "view_organograma": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_organograma": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
-    # Dossiê Digital (GED) & Virada de Exercício
+    # Dossiê Digital (GED), Virada de Exercício & Servidores por Exercício
     "view_ged": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_ged": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "validate_ged": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_virada_exercicio": {"super_admin", "prefeito", "secretario"},
+    "view_servidores_exercicio": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
+    "emitir_certidao_tempo_servico": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
+    "recontratar_servidor_exercicio": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
+    "view_restricao_rh": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     # Indicadores Educacionais & Lotação Pedagógica (Secretaria de Educação + Prefeito + Super Admin)
     "view_indicadores_educacao": {"super_admin", "prefeito", "secretario", "rh_secretaria"},
     "manage_indicadores_educacao": {"super_admin", "prefeito", "secretario", "rh_secretaria"},

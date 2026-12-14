@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dossiê Histórico — {{ f.nome }} | Gestoor 360</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f4f7f6;
+            color: #0f172a;
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .tab-btn.active {
+            background: #0B5D3B;
+            color: #ffffff;
+            border-color: #0B5D3B;
+            box-shadow: 0 4px 10px rgba(11, 93, 59, 0.18);
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- CABEÇALHO -->
+    <header class="bg-white border-b-2 border-[#16804B] sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="{{ url_for('servidores_exercicio_painel') }}"
+                   class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition"
+                   title="Voltar para Servidores por Exercício">
+                    <i class="ph ph-arrow-left text-lg font-bold"></i>
+                </a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-none">
+                            Prontuário Histórico do Servidor
+                        </h1>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                            <i class="ph ph-lock-key mr-0.5"></i>Registro Imutável
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5 font-medium">
+                        Linha do tempo funcional por exercício, movimentações, documentos, frequência e certidões
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ url_for('ficha_profissional_a4', func_id=f.id) }}" target="_blank"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    <i class="ph ph-identification-card text-base"></i> Ficha Funcional A4
+                </a>
+                {% if has_perm('emitir_certidao_tempo_servico') %}
+                <button type="button" onclick="abrirModalCertidao()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                    <i class="ph ph-certificate text-base"></i> Emitir Certidão (CTS)
+                </button>
+                {% endif %}
+                {% if has_perm('recontratar_servidor_exercicio') and f.ativo is sameas false %}
+                <button type="button" onclick="abrirModalRecontratar()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold shadow-sm transition">
+                    <i class="ph ph-user-plus text-base"></i> Recontratar no Novo Exercício
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-5 space-y-5">
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2">
+            {% for category, message in messages %}
+            {% if category != 'aviso_lgpd' %}
+            <div class="px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-between border shadow-sm
+                {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
+                {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+                {% else %}bg-rose-50 text-rose-800 border-rose-200{% endif %}">
+                <div class="flex items-center gap-2">
+                    <i class="ph {% if category == 'success' %}ph-check-circle{% elif category == 'warning' %}ph-warning{% else %}ph-warning-circle{% endif %} text-base"></i>
+                    <span>{{ message }}</span>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100"><i class="ph ph-x"></i></button>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- ALERTA DE QUARENTENA / IMPEDIMENTO DE RECONTRATAÇÃO (SE VIGENTE) -->
+        {% if dossie.impedimento_vigente %}
+        <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-800 flex items-center justify-center shrink-0">
+                    <i class="ph-fill ph-shield-warning text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-extrabold text-amber-950">
+                        Alerta Restrito de RH: Impedimento / Quarentena Vigente até {{ dossie.impedimento_vigente.impedimento_ate_br }}
+                    </h3>
+                    <p class="text-xs text-amber-900 mt-0.5 font-medium">
+                        {{ dossie.impedimento_vigente.motivo_impedimento or dossie.impedimento_vigente.observacao_restrita_rh or 'Restrição administrativa registrada no encerramento do exercício ' ~ dossie.impedimento_vigente.ano_exercicio ~ '.' }}
+                    </p>
+                </div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-amber-200 text-amber-950 text-[11px] font-extrabold uppercase shrink-0">
+                Exercício {{ dossie.impedimento_vigente.ano_exercicio }}
+            </span>
+        </div>
+        {% endif %}
+
+        <!-- BANNER PRINCIPAL DO SERVIDOR -->
+        <section class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="flex items-center gap-4">
+                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white flex items-center justify-center overflow-hidden shadow-md shrink-0 border-2 border-emerald-100">
+                        {% if f.foto_3x4_b64 %}
+                        <img src="{{ f.foto_3x4_b64 }}" alt="Foto 3x4" class="w-full h-full object-cover">
+                        {% else %}
+                        <span class="text-2xl font-extrabold">{{ (f.nome or 'S')[:2]|upper }}</span>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-xl font-extrabold text-slate-900 uppercase tracking-tight">{{ f.nome }}</h2>
+                            {% if f.ativo is sameas false %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">
+                                EXONERADO / INATIVO ATUALMENTE
+                            </span>
+                            {% else %}
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                ATIVO NO EXERCÍCIO {{ f.ano_exercicio_atual or '' }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-1.5 font-medium">
+                            <span><strong class="text-slate-800">CPF:</strong> <span class="font-mono">{{ f.cpf or '---' }}</span></span>
+                            <span><strong class="text-slate-800">RG:</strong> {{ f.rg or '---' }}</span>
+                            <span><strong class="text-slate-800">Nascimento:</strong> {{ f.data_nasc.strftime('%d/%m/%Y') if f.data_nasc else '---' }}</span>
+                            <span><strong class="text-slate-800">Telefone:</strong> {{ f.telefone or '---' }}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            <strong>Secretaria:</strong> {{ dossie.secretaria_nome }}
+                            {% if f.escolaridade %} • <strong>Escolaridade:</strong> {{ f.escolaridade }}{% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- QUADRO RESUMO TEMPO TOTAL CONSOLIDADO -->
+                <div class="bg-gradient-to-br from-[#0B3D2E] to-[#14532D] text-white rounded-2xl p-4 sm:min-w-[290px] shadow-md">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-200 block">
+                        Tempo Total Consolidado no Município
+                    </span>
+                    <p class="text-lg font-extrabold text-[#FACC15] mt-1 leading-snug">
+                        {{ dossie.tempo_total.tempo_extenso }}
+                    </p>
+                    <div class="flex items-center justify-between text-[11px] text-emerald-100 mt-2 pt-2 border-t border-white/15">
+                        <span><strong>{{ dossie.tempo_total.total_dias }}</strong> dias líquidos</span>
+                        <span><strong>{{ dossie.exercicios|length }}</strong> vínculo(s) em <strong>{{ dossie.anos_servidor|length }}</strong> ano(s)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BARRA DE ABAS -->
+        <nav class="flex flex-wrap gap-2">
+            <button type="button" onclick="mudarAbaDossie('tab-exercicios', this)"
+                    class="tab-btn active px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 transition inline-flex items-center gap-1.5">
+                <i class="ph ph-clock-clockwise text-base"></i> Linha do Tempo ({{ dossie.exercicios|length }})
+            </button>
+            <button type="button" onclick="mudarAbaDossie('tab-movimentacoes', this)"
+                    class="tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 transition inline-flex items-center gap-1.5">
+                <i class="ph ph-arrows-left-right text-base"></i> Movimentações ({{ dossie.movimentacoes|length }})
+            </button>
+            <button type="button" onclick="mudarAbaDossie('tab-documentos', this)"
+                    class="tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 transition inline-flex items-center gap-1.5">
+                <i class="ph ph-files text-base"></i> Documentos &amp; 2ª Via ({{ dossie.rescisoes|length + dossie.contratos|length + dossie.documentos_ged|length }})
+            </button>
+            <button type="button" onclick="mudarAbaDossie('tab-frequencia', this)"
+                    class="tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 transition inline-flex items-center gap-1.5">
+                <i class="ph ph-fingerprint text-base"></i> Frequência &amp; Atestados ({{ dossie.total_batidas_geral }})
+            </button>
+            <button type="button" onclick="mudarAbaDossie('tab-certidoes', this)"
+                    class="tab-btn px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 transition inline-flex items-center gap-1.5">
+                <i class="ph ph-certificate text-base"></i> Certidões &amp; Notas RH ({{ dossie.certidoes|length }})
+            </button>
+        </nav>
+
+        <!-- ABA 1: LINHA DO TEMPO POR EXERCÍCIO -->
+        <section id="tab-exercicios" class="tab-panel active space-y-3">
+            {% for ex in dossie.exercicios %}
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-sm font-extrabold">
+                            Exercício {{ ex.ano_exercicio }}
+                        </span>
+                        {% if ex.status == 'EXONERADO' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700">EXONERADO / RESCINDIDO</span>
+                        {% elif ex.status == 'ENCERRADO' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">ENCERRADO</span>
+                        {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">ATIVO</span>
+                        {% endif %}
+                        {% if ex.impedimento_ativo %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-200 text-amber-950">
+                            <i class="ph-fill ph-warning mr-1"></i>Quarentena até {{ ex.impedimento_ate_br }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <span class="px-3 py-1 rounded-xl bg-sky-50 text-sky-900 text-xs font-extrabold border border-sky-100">
+                            {{ ex.dt_inicio_br }} → {{ ex.dt_termino_br }} ({{ ex.tempo_extenso }})
+                        </span>
+                        {% if ex.rescisao_id %}
+                        <a href="{{ url_for('reimprimir_rescisao', id=ex.rescisao_id) }}" target="_blank"
+                           class="px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 inline-flex items-center gap-1 transition">
+                            <i class="ph ph-printer"></i> 2ª Via Rescisão
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3.5 text-xs">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Escola / Local de Trabalho</span>
+                        <span class="font-bold text-slate-800">{{ ex.local_trabalho_nome }}</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Função / Cargo</span>
+                        <span class="font-bold text-slate-800">{{ ex.funcao_nome }}</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Vínculo / Jornada</span>
+                        <span class="font-bold text-slate-800">{{ ex.tipo_vinculo }} • {{ ex.jornada_trabalho }}</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block">Remuneração / Portaria</span>
+                        <span class="font-extrabold text-emerald-700">{{ ex.remuneracao }}</span>
+                        {% if ex.numero_portaria and ex.numero_portaria != '---' %}
+                        <span class="block text-[11px] font-mono text-slate-500">Doc.: {{ ex.numero_portaria }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span><strong>Motivo / Situação:</strong> {{ ex.motivo_desligamento }}</span>
+                    {% if ex.observacao %}
+                    <span class="text-slate-400">{{ ex.observacao }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
+                Nenhum registro de exercício encontrado para este servidor.
+            </div>
+            {% endfor %}
+        </section>
+
+        <!-- ABA 2: HISTÓRICO DE MOVIMENTAÇÕES -->
+        <section id="tab-movimentacoes" class="tab-panel">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100">
+                    <h3 class="text-sm font-extrabold text-slate-900">Histórico de Movimentações (Escolas, Setores e Funções)</h3>
+                    <p class="text-xs text-slate-500">Todas as lotações e mudanças de função pelas quais este servidor passou</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-100">
+                            <tr>
+                                <th class="px-5 py-3">Data / Hora</th>
+                                <th class="px-5 py-3">Secretaria</th>
+                                <th class="px-5 py-3">Escola / Local Anterior / Movimentação</th>
+                                <th class="px-5 py-3">Função / Cargo</th>
+                                <th class="px-5 py-3">Registrado por</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for m in dossie.movimentacoes %}
+                            <tr class="hover:bg-slate-50/60">
+                                <td class="px-5 py-3 font-mono text-slate-500 whitespace-nowrap">{{ m.data_mudanca.strftime('%d/%m/%Y %H:%M') if m.data_mudanca else '---' }}</td>
+                                <td class="px-5 py-3 font-bold text-slate-800">{{ m.antiga_secretaria or '---' }}</td>
+                                <td class="px-5 py-3 font-semibold text-slate-700">{{ m.antigo_local or '---' }}</td>
+                                <td class="px-5 py-3 text-slate-700">{{ m.antiga_funcao or '---' }}</td>
+                                <td class="px-5 py-3 font-bold text-indigo-700">{{ m.quem_mudou.username if m.quem_mudou else 'Sistema' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="px-5 py-10 text-center text-slate-400">
+                                    Nenhuma movimentação/transferência registrada até o momento.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 3: DOCUMENTOS & 2ª VIA -->
+        <section id="tab-documentos" class="tab-panel space-y-4">
+            <!-- Termos de Rescisão -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-file-x text-rose-600 text-lg"></i> Termos de Rescisão / Exoneração ({{ dossie.rescisoes|length }})
+                </h3>
+                <div class="space-y-2">
+                    {% for r in dossie.rescisoes %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                        <div>
+                            <span class="font-extrabold text-slate-900">Exercício {{ r.ano_exercicio or (r.data_saida.year if r.data_saida else '---') }}</span>
+                            <span class="mx-1.5 text-slate-300">|</span>
+                            <span class="font-semibold text-slate-700">{{ r.funcao or '---' }}</span>
+                            {% if r.local_trabalho %}<span class="text-slate-500"> — {{ r.local_trabalho }}</span>{% endif %}
+                            <span class="block text-[11px] text-slate-500 mt-0.5">
+                                Período: {{ r.data_inicio.strftime('%d/%m/%Y') if r.data_inicio else '---' }} a {{ r.data_saida.strftime('%d/%m/%Y') if r.data_saida else '---' }}
+                                {% if r.motivo_desligamento %} • Motivo: {{ r.motivo_desligamento }}{% endif %}
+                            </span>
+                        </div>
+                        <a href="{{ url_for('reimprimir_rescisao', id=r.id) }}" target="_blank"
+                           class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold inline-flex items-center gap-1 transition">
+                            <i class="ph ph-printer"></i> Imprimir 2ª Via
+                        </a>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400">Nenhum termo de rescisão emitido.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Contratos Gerados -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-file-text text-purple-600 text-lg"></i> Contratos Gerados &amp; Gestoor Sign ({{ dossie.contratos|length }})
+                </h3>
+                <div class="space-y-2">
+                    {% for item in dossie.contratos %}
+                    {% set c = item.obj %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                        <div>
+                            <span class="font-extrabold text-slate-900">Contrato Nº {{ c.num_contrato }} ({{ c.ano_exercicio }})</span>
+                            {% if item.tem_pdf_assinado %}
+                            <span class="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Assinado Eletronicamente</span>
+                            {% endif %}
+                            <span class="block text-[11px] text-slate-500 mt-0.5">
+                                Vigência: {{ c.dt_inicio.strftime('%d/%m/%Y') if c.dt_inicio else '---' }} a {{ c.dt_termino.strftime('%d/%m/%Y') if c.dt_termino else '---' }}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <a href="{{ url_for('visualizar_contrato_documento', id=c.id) }}" target="_blank"
+                               class="px-3 py-1.5 rounded-lg bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 font-bold inline-flex items-center gap-1 transition">
+                                <i class="ph ph-file-pdf"></i> 2ª Via Contrato
+                            </a>
+                            {% if item.tem_pdf_assinado and item.assinatura %}
+                            <a href="/gestoor-sign/download/contrato/{{ item.assinatura.id }}" target="_blank"
+                               class="px-3 py-1.5 rounded-lg bg-[#0B5D3B] text-white font-bold inline-flex items-center gap-1 transition">
+                                <i class="ph ph-seal-check"></i> PDF Assinado
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400">Nenhum contrato encontrado para este servidor.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Documentos do GED -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-folder-open text-sky-600 text-lg"></i> Dossiê Digital — GED ({{ dossie.documentos_ged|length }})
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {% for doc in dossie.documentos_ged %}
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="block font-extrabold text-slate-800 truncate">{{ doc.tipo_documento }}</span>
+                            <span class="block text-[11px] text-slate-500 truncate">{{ doc.nome_arquivo }}</span>
+                        </div>
+                        <a href="{{ url_for('ged_baixar_documento', doc_id=doc.id) }}" target="_blank"
+                           class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-sky-50 text-sky-700 font-bold shrink-0">
+                            <i class="ph ph-download-simple"></i>
+                        </a>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 col-span-full">Nenhum documento anexado no GED.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 4: FREQUÊNCIA & ATESTADOS -->
+        <section id="tab-frequencia" class="tab-panel grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-fingerprint text-[#0B5D3B] text-lg"></i> Resumo de Frequência / Ponto por Mês
+                </h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-100">
+                            <tr>
+                                <th class="px-3 py-2">Mês / Ano</th>
+                                <th class="px-3 py-2 text-center">Dias com Registro</th>
+                                <th class="px-3 py-2 text-center">Total de Batidas</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for fm in dossie.frequencia_mensal %}
+                            <tr>
+                                <td class="px-3 py-2.5 font-extrabold text-slate-800">{{ fm.mes_label }}</td>
+                                <td class="px-3 py-2.5 text-center font-bold text-emerald-700">{{ fm.dias_presentes }} dia(s)</td>
+                                <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fm.total_batidas }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="px-3 py-8 text-center text-slate-400">Nenhum registro de ponto encontrado.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-heartbeat text-rose-600 text-lg"></i> Atestados &amp; Justificativas ({{ dossie.atestados|length }})
+                </h3>
+                <div class="space-y-2">
+                    {% for at in dossie.atestados %}
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between gap-2">
+                        <div>
+                            <span class="font-extrabold text-slate-800">{{ at.data_inicio_afastamento.strftime('%d/%m/%Y') if at.data_inicio_afastamento else (at.data_solicitacao.strftime('%d/%m/%Y') if at.data_solicitacao else '---') }}</span>
+                            <span class="mx-1 text-slate-300">•</span>
+                            <span class="font-semibold text-slate-700">{{ at.motivo_ausencia or 'Justificativa' }}</span>
+                            <span class="block text-[11px] text-slate-500">
+                                {% if at.dias_solicitados %}{{ at.dias_solicitados }} dia(s){% endif %}
+                                {% if at.cid_ocr %} • CID: {{ at.cid_ocr }}{% endif %}
+                            </span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold
+                            {% if at.status == 'APROVADO' %}bg-emerald-100 text-emerald-800
+                            {% elif at.status == 'REJEITADO' %}bg-rose-100 text-rose-700
+                            {% else %}bg-amber-100 text-amber-800{% endif %}">
+                            {{ at.status }}
+                        </span>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 py-8 text-center">Nenhum atestado ou justificativa registrada.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 5: CERTIDÕES EMITIDAS & OBSERVAÇÕES RESTRITAS RH -->
+        <section id="tab-certidoes" class="tab-panel grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="ph-fill ph-certificate text-indigo-600 text-lg"></i> Certidões de Tempo de Serviço Emitidas
+                    </h3>
+                    {% if has_perm('emitir_certidao_tempo_servico') %}
+                    <button type="button" onclick="abrirModalCertidao()" class="text-xs font-extrabold text-indigo-600 hover:underline">
+                        + Nova Certidão
+                    </button>
+                    {% endif %}
+                </div>
+                <div class="space-y-2.5">
+                    {% for ct in dossie.certidoes %}
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                            <span class="font-extrabold text-slate-900">CTS Nº {{ ct.numero_certidao }}</span>
+                            <span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono text-[10px] font-bold">{{ ct.codigo_validacao }}</span>
+                            <span class="block text-[11px] font-bold text-[#0B5D3B] mt-1">{{ ct.tempo_extenso }} ({{ ct.total_dias }} dias)</span>
+                            <span class="block text-[10px] text-slate-500">Finalidade: {{ ct.finalidade or '---' }}</span>
+                        </div>
+                        <a href="{{ url_for('servidor_exercicio_ver_certidao', cert_id=ct.id) }}" target="_blank"
+                           class="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold inline-flex items-center gap-1 shrink-0">
+                            <i class="ph ph-printer"></i> Abrir
+                        </a>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 py-8 text-center">Nenhuma certidão emitida ainda para este servidor.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if has_perm('view_restricao_rh') %}
+            <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-amber-950 mb-1 flex items-center gap-2">
+                    <i class="ph-fill ph-shield-warning text-amber-600 text-lg"></i> Observação Restrita de RH &amp; Quarentena
+                </h3>
+                <p class="text-[11px] text-slate-500 mb-4">
+                    Uso exclusivo do RH. Caso defina uma data de quarentena/impedimento, o sistema alertará automaticamente se tentarem recontratar este CPF antes do prazo.
+                </p>
+
+                {% set hist_editaveis = dossie.exercicios | selectattr('hist_id') | list %}
+                {% if hist_editaveis %}
+                <form action="{{ url_for('servidor_exercicio_salvar_observacao_rh', func_id=f.id) }}" method="POST" class="space-y-3 text-xs">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Registro do Exercício</label>
+                        <select name="hist_id" id="selHistNotaRH" onchange="carregarNotaRHSelecionada()" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                            {% for ex in hist_editaveis %}
+                            <option value="{{ ex.hist_id }}"
+                                    data-imp="{{ ex.impedimento_recontratacao_ate.strftime('%Y-%m-%d') if ex.impedimento_recontratacao_ate else '' }}"
+                                    data-motivo="{{ ex.motivo_impedimento|e }}"
+                                    data-obs="{{ ex.observacao_restrita_rh|e }}">
+                                Exercício {{ ex.ano_exercicio }} — {{ ex.funcao_nome }} ({{ ex.status }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Quarentena / Impedimento Até</label>
+                            <input type="date" name="impedimento_recontratacao_ate" id="inputImpAte"
+                                   class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Motivo do Impedimento</label>
+                            <input type="text" name="motivo_impedimento" id="inputMotivoImp" placeholder="Ex.: Prazo legal de quarentena"
+                                   class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-semibold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Observação Interna Confidencial (RH)</label>
+                        <textarea name="observacao_restrita_rh" id="inputObsRH" rows="3" placeholder="Ex.: Pendência de devolução de material / diário escolar..."
+                                  class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5"></textarea>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shadow-sm transition">
+                        Salvar Alerta / Nota Restrita de RH
+                    </button>
+                </form>
+                {% else %}
+                <p class="text-xs text-slate-400">Anotações de RH ficam disponíveis após o registro no histórico de exercício.</p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <!-- MODAL: EMITIR CERTIDÃO DE TEMPO DE SERVIÇO -->
+    <div id="modalCertidao" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm p-4"
+         onclick="if(event.target === this) fecharModalCertidao()">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="ph-fill ph-certificate text-indigo-600 text-xl"></i> Emitir Certidão de Tempo de Serviço
+                </h3>
+                <button type="button" onclick="fecharModalCertidao()" class="text-slate-400 hover:text-slate-700"><i class="ph ph-x text-lg"></i></button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Gera o documento oficial A4 com cálculo automático em anos/meses/dias, assinatura do gestor e QR Code de validação pública.</p>
+            <form action="{{ url_for('servidor_exercicio_emitir_certidao', func_id=f.id) }}" method="POST" target="_blank" class="space-y-3.5 text-xs">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Período / Exercício</label>
+                    <select name="ano_filtro" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                        <option value="">Todos os exercícios consolidados ({{ dossie.tempo_total.tempo_extenso }})</option>
+                        {% for ano_opt in dossie.anos_servidor %}
+                        <option value="{{ ano_opt }}">Somente exercício {{ ano_opt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Finalidade</label>
+                    <select name="finalidade" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                        {% for fin in finalidades_certidao %}
+                        <option value="{{ fin }}">{{ fin }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Observação Adicional (Opcional)</label>
+                    <textarea name="observacao" rows="2" placeholder="Observações complementares para constar na certidão..."
+                              class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5"></textarea>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="fecharModalCertidao()" class="w-1/2 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold">Cancelar</button>
+                    <button type="submit" onclick="setTimeout(fecharModalCertidao, 250)" class="w-1/2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center justify-center gap-1.5">
+                        <i class="ph ph-printer"></i> Emitir PDF
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: RECONTRATAR / REATIVAR NO NOVO EXERCÍCIO -->
+    {% if has_perm('recontratar_servidor_exercicio') and f.ativo is sameas false %}
+    <div id="modalRecontratar" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 backdrop-blur-sm p-4"
+         onclick="if(event.target === this) fecharModalRecontratar()">
+        <div class="bg-white rounded-2xl w-full max-w-xl p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="ph-fill ph-user-plus text-[#0B5D3B] text-xl"></i> Recontratar Servidor no Novo Exercício
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Reaproveita todos os dados pessoais, bancários, GED e biometria. O histórico do exercício anterior permanece congelado e intacto.
+                    </p>
+                </div>
+                <button type="button" onclick="fecharModalRecontratar()" class="text-slate-400 hover:text-slate-700"><i class="ph ph-x text-lg"></i></button>
+            </div>
+
+            <form action="{{ url_for('servidor_exercicio_recontratar', func_id=f.id) }}" method="POST" class="space-y-3.5 text-xs">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                {% if dossie.impedimento_vigente %}
+                <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-3.5 space-y-2">
+                    <p class="font-extrabold text-amber-950 flex items-center gap-1.5">
+                        <i class="ph-fill ph-warning text-lg text-amber-600"></i>
+                        ALERTA: Impedimento / Quarentena ativo até {{ dossie.impedimento_vigente.impedimento_ate_br }}!
+                    </p>
+                    <p class="text-[11px] text-amber-900">
+                        {{ dossie.impedimento_vigente.motivo_impedimento or dossie.impedimento_vigente.observacao_restrita_rh or 'Verifique a conformidade legal antes de autorizar.' }}
+                    </p>
+                    <label class="flex items-center gap-2 font-bold text-amber-950 pt-1 cursor-pointer">
+                        <input type="checkbox" name="confirmar_impedimento" value="1" required class="w-4 h-4 text-amber-600">
+                        Estou ciente do alerta e autorizo a recontratação mediante justificativa:
+                    </label>
+                    <input type="text" name="justificativa_impedimento" required placeholder="Informe a justificativa administrativa/legal (será auditada)..."
+                           class="w-full border border-amber-300 bg-white rounded-lg p-2 text-xs font-semibold">
+                </div>
+                {% endif %}
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Ano do Exercício *</label>
+                        <input type="number" name="ano_exercicio" value="{{ ano_sugerido }}" min="2020" max="2099" required
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-extrabold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nova Data de Entrada *</label>
+                        <input type="date" name="dt_inicio" required
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Previsão de Término</label>
+                        <input type="date" name="dt_termino"
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nova Escola / Local de Trabalho</label>
+                        <select name="local_trabalho_id" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                            {% for loc in locais_recontr %}
+                            <option value="{{ loc.id }}" {% if f.local_trabalho_id == loc.id %}selected{% endif %}>{{ loc.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nova Função / Cargo</label>
+                        <select name="funcao_id" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                            {% for fn in funcoes_recontr %}
+                            <option value="{{ fn.id }}" {% if f.funcao_id == fn.id %}selected{% endif %}>{{ fn.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tipo de Vínculo</label>
+                        <select name="tipo_vinculo" class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                            {% for tv in ['Contratado', 'Comissionado', 'Portaria', 'Servidor Efetivo', 'Terceirizado'] %}
+                            <option value="{{ tv }}" {% if f.tipo_vinculo == tv %}selected{% endif %}>{{ tv }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Jornada</label>
+                        <input type="text" name="jornada_trabalho" value="{{ f.jornada_trabalho or '' }}" placeholder="Ex.: 40h"
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Remuneração</label>
+                        <input type="text" name="remuneracao" value="{{ f.remuneracao or '' }}" placeholder="Ex.: 1.518,00"
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº do Novo Contrato / Vínculo</label>
+                        <input type="text" name="num_vinculo" placeholder="Ex.: 045/2027"
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº da Portaria (Opcional)</label>
+                        <input type="text" name="numero_portaria" placeholder="Ex.: Portaria nº 12/2027"
+                               class="w-full border border-slate-200 bg-slate-50 rounded-xl p-2.5 font-semibold">
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalRecontratar()" class="w-1/2 py-3 rounded-xl bg-slate-100 text-slate-600 font-bold">Cancelar</button>
+                    <button type="submit" class="w-1/2 py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white font-bold shadow-md inline-flex items-center justify-center gap-1.5">
+                        <i class="ph ph-check-circle text-base"></i> Confirmar Recontratação
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        function mudarAbaDossie(tabId, btn) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            const alvo = document.getElementById(tabId);
+            if (alvo) alvo.classList.add('active');
+            if (btn) btn.classList.add('active');
+        }
+        function abrirModalCertidao() {
+            document.getElementById('modalCertidao').classList.remove('hidden');
+        }
+        function fecharModalCertidao() {
+            document.getElementById('modalCertidao').classList.add('hidden');
+        }
+        function abrirModalRecontratar() {
+            const m = document.getElementById('modalRecontratar');
+            if (m) m.classList.remove('hidden');
+        }
+        function fecharModalRecontratar() {
+            const m = document.getElementById('modalRecontratar');
+            if (m) m.classList.add('hidden');
+        }
+        function carregarNotaRHSelecionada() {
+            const sel = document.getElementById('selHistNotaRH');
+            if (!sel || sel.selectedIndex < 0) return;
+            const opt = sel.options[sel.selectedIndex];
+            const elImp = document.getElementById('inputImpAte');
+            const elMot = document.getElementById('inputMotivoImp');
+            const elObs = document.getElementById('inputObsRH');
+            if (elImp) elImp.value = opt.dataset.imp || '';
+            if (elMot) elMot.value = opt.dataset.motivo || '';
+            if (elObs) elObs.value = opt.dataset.obs || '';
+        }
+        document.addEventListener('DOMContentLoaded', carregarNotaRHSelecionada);
+    </script>
+</body>
+</html>
