@@ -214,54 +214,158 @@
             </div>
         </div>
     </div>
-    <nav class="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-40">
-        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 bg-black text-white rounded-lg flex items-center justify-center font-bold text-lg">S</div>
-                <div><h1 class="text-sm font-bold text-gray-900 leading-tight">Sistema de Lotação</h1><p class="text-[10px] font-medium text-gray-500 uppercase tracking-wider">{{ nome_secretaria }}</p></div>
+    <header class="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b-2 border-[#16804B] sticky top-0 z-40 shadow-[0_2px_12px_rgba(11,77,50,0.06)] transition-colors">
+        <!-- FAIXA 1: IDENTIDADE INSTITUCIONAL + UTILIDADES & CONTA -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+            <!-- Esquerda: Identidade -->
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="{{ url_for('menu_principal') }}" class="flex items-center gap-2.5 group min-w-0" title="Ir para o Menu Principal">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B5D3B] to-[#16804B] text-white flex items-center justify-center shadow-sm ring-2 ring-emerald-100 dark:ring-emerald-900/50 shrink-0 transition-transform group-hover:scale-105">
+                        <i class="ph-fill ph-identification-card text-lg"></i>
+                    </div>
+                    <div class="min-w-0 leading-tight">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
+                                Sistema de Lotação
+                            </h1>
+                            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider bg-emerald-50 text-[#0B5D3B] border border-emerald-200/80 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-800 shrink-0">
+                                Gestoor 360
+                            </span>
+                        </div>
+                        <p class="text-[10.5px] font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide truncate max-w-[190px] sm:max-w-[340px] md:max-w-[440px]" title="{{ nome_secretaria }}">
+                            {{ nome_secretaria }}
+                        </p>
+                    </div>
+                </a>
             </div>
-            <div class="flex items-center gap-4">
+
+            <!-- Direita: Notificações + Usuário + Sair -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- Notificações -->
                 <div class="relative">
-                    <button id="notificationBtn" onclick="document.getElementById('notificationDropdown').classList.toggle('hidden')" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors relative">
-                        <i class="ph ph-bell text-xl"></i>
+                    <button id="notificationBtn" type="button"
+                            onclick="document.getElementById('notificationDropdown').classList.toggle('hidden')"
+                            class="w-9 h-9 rounded-xl text-slate-500 hover:text-[#0B5D3B] hover:bg-emerald-50 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors relative flex items-center justify-center border border-transparent hover:border-emerald-200/70"
+                            title="Últimas Ações e Notificações">
+                        <i class="ph ph-bell text-lg"></i>
                         {% if notifications %}
-                        <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-gray-800"></span>
+                        <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white dark:ring-gray-900"></span>
                         {% endif %}
                     </button>
-                    <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-gray-100 z-50 dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
-                        <div class="p-3 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center"><span class="font-bold text-xs text-gray-700 dark:text-gray-200 uppercase">Últimas Ações</span></div>
-                        <div class="max-h-64 overflow-y-auto">
+                    <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200/80 z-50 dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-100 dark:border-gray-700 flex justify-between items-center bg-slate-50/70 dark:bg-gray-800">
+                            <span class="font-extrabold text-[11px] text-slate-700 dark:text-gray-200 uppercase tracking-wider">Últimas Ações</span>
+                            {% if notifications %}
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#0B5D3B]">{{ notifications|length }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-gray-700">
                             {% for notif in notifications %}
-                            <div class="p-3 border-b border-gray-50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700 transition-colors">
-                                <div class="flex justify-between items-start"><p class="text-xs font-bold text-gray-800 dark:text-white">{{ notif.acao }}</p><span class="text-[10px] text-gray-400">{{ notif.data_hora.strftime('%H:%M') }}</span></div>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ notif.alvo }}</p>
+                            <div class="px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-gray-700/60 transition-colors">
+                                <div class="flex justify-between items-start gap-2">
+                                    <p class="text-xs font-bold text-slate-800 dark:text-white">{{ notif.acao }}</p>
+                                    <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ notif.data_hora.strftime('%H:%M') }}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-gray-400 truncate mt-0.5">{{ notif.alvo }}</p>
                             </div>
-                            {% else %}<div class="p-6 text-center text-gray-400 text-xs">Nenhuma notificação.</div>{% endfor %}
+                            {% else %}
+                            <div class="p-6 text-center text-slate-400 text-xs">Nenhuma notificação recente.</div>
+                            {% endfor %}
                         </div>
                     </div>
                 </div>
-                <div class="text-right hidden sm:block"><p class="text-xs font-semibold text-gray-900">{{ nome_usuario }}</p><p class="text-[10px] text-gray-500 uppercase">{{ user_role_label }}</p></div>
-                <a href="{{ url_for('menu_principal') }}" class="text-xs font-extrabold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-lg transition border border-emerald-300 flex items-center gap-1" title="Voltar ao Menu Principal"><i class="ph ph-squares-four text-emerald-600 text-sm"></i> Menu</a>
-                {% if has_perm('view_prefeito_panel') %}
-                <a href="{{ url_for('painel_prefeito') }}" class="text-xs font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 px-3 py-2 rounded-lg transition border border-amber-300 flex items-center gap-1" title="Painel Supremo do Prefeito"><i class="ph-fill ph-crown text-amber-500 text-sm"></i> Painel Prefeito</a>
-                {% endif %}
-                {% if has_perm('view_contratos') %}
-                <a href="{{ url_for('pagina_contratos') }}" class="text-xs font-medium text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-lg transition border border-purple-100 flex items-center gap-1" title="Contratos Gerados"><i class="ph ph-files text-sm"></i> Contratos Gerados</a>
-                {% endif %}
-                {% if has_perm('view_gestoor_sign') %}
-                <a href="{{ url_for('gestoor_sign_painel') }}" class="text-xs font-extrabold text-white bg-[#0B3D2E] hover:bg-[#14532D] px-3 py-2 rounded-lg transition border border-emerald-900 flex items-center gap-1 shadow-sm" title="Gestoor Sign — Assinatura Eletrônica Presencial"><i class="ph ph-signature text-[#FACC15] text-sm"></i> Gestoor Sign</a>
-                {% endif %}
-                {% if has_perm('view_eleitoral') %}
-                <a href="{{ url_for('eleitoral_index') }}" class="text-xs font-medium text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg transition border border-blue-200 flex items-center gap-1" title="Mapeamento Eleitoral"><i class="ph ph-vote text-sm"></i> Eleitoral</a>
-                {% endif %}
-                {% if has_perm('view_atestados') %}
-                <a href="{{ url_for('admin_atestados') }}" class="text-xs font-medium text-emerald-700 hover:bg-emerald-50 px-3 py-2 rounded-lg transition border border-emerald-200 flex items-center gap-1" title="Gestão de Atestados"><i class="ph ph-first-aid text-sm"></i> Atestados</a>
-                {% endif %}
-                {% if has_perm('view_admin_panel') %}<a href="{{ url_for('admin_dashboard') }}" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-3 py-2 rounded-lg transition border border-blue-100">Painel Gestor</a>{% endif %}
-                <button onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão?')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-2 rounded-lg transition border border-red-100">Sair</button>
+
+                <div class="hidden sm:block h-6 w-px bg-slate-200 dark:bg-gray-700"></div>
+
+                <!-- Perfil do Usuário -->
+                <div class="hidden sm:flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-xl bg-slate-50/90 dark:bg-gray-800/80 border border-slate-200/70 dark:border-gray-700">
+                    <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#0B5D3B] to-[#16A34A] text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 shadow-xs">
+                        {{ (nome_usuario or 'U')[:2]|upper }}
+                    </div>
+                    <div class="leading-tight max-w-[140px]">
+                        <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ nome_usuario }}</p>
+                        <p class="text-[9.5px] font-semibold text-slate-500 dark:text-gray-400 uppercase truncate" title="{{ user_role_label }}">{{ user_role_label }}</p>
+                    </div>
+                </div>
+
+                <!-- Botão Sair -->
+                <button type="button"
+                        onclick="confirmAction('{{ url_for('logout') }}', 'Sair do Sistema', 'Tem certeza que deseja encerrar sua sessão?')"
+                        class="h-9 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 dark:text-gray-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 border border-slate-200/80 hover:border-rose-200 dark:border-gray-700 transition-all inline-flex items-center gap-1.5 whitespace-nowrap"
+                        title="Encerrar Sessão">
+                    <i class="ph ph-sign-out text-base"></i>
+                    <span class="hidden md:inline">Sair</span>
+                </button>
             </div>
         </div>
-    </nav>
+
+        <!-- FAIXA 2: BARRA DE NAVEGAÇÃO DE MÓDULOS (UNIFORME, 1 LINHA, SEM QUEBRA) -->
+        <div class="bg-slate-50/85 dark:bg-gray-800/60 border-t border-slate-200/70 dark:border-gray-700/80">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center gap-1.5 overflow-x-auto" style="scrollbar-width: none;">
+                <a href="{{ url_for('menu_principal') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-bold text-[#0B5D3B] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Voltar ao Menu Principal">
+                    <i class="ph-fill ph-squares-four text-sm"></i> Menu Principal
+                </a>
+
+                {% if has_perm('view_prefeito_panel') %}
+                <a href="{{ url_for('painel_prefeito') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-amber-900 hover:bg-amber-50 dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-amber-200/80 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Painel Supremo do Prefeito">
+                    <i class="ph-fill ph-crown text-amber-500 text-sm"></i> Painel Prefeito
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_admin_panel') %}
+                <a href="{{ url_for('admin_dashboard') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0B5D3B] hover:bg-white dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-slate-200 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Painel Administrativo e Base de Dados">
+                    <i class="ph ph-gauge text-slate-500 text-sm"></i> Painel Gestor
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_contratos') %}
+                <a href="{{ url_for('pagina_contratos') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0B5D3B] hover:bg-white dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-slate-200 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Contratos Gerados">
+                    <i class="ph ph-files text-slate-500 text-sm"></i> Contratos Gerados
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_gestoor_sign') %}
+                <a href="{{ url_for('gestoor_sign_painel') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-bold text-white bg-[#0B3D2E] hover:bg-[#14532D] transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs"
+                   title="Gestoor Sign — Assinatura Eletrônica Presencial">
+                    <i class="ph ph-signature text-[#FACC15] text-sm"></i> Gestoor Sign
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_servidores_exercicio') %}
+                <a href="{{ url_for('servidores_exercicio_painel') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0B5D3B] hover:bg-white dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-slate-200 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Arquivo Histórico de Servidores por Exercício">
+                    <i class="ph ph-archive text-emerald-600 text-sm"></i> Por Exercício
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_atestados') %}
+                <a href="{{ url_for('admin_atestados') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0B5D3B] hover:bg-white dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-slate-200 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Gestão de Atestados Médicos">
+                    <i class="ph ph-first-aid text-emerald-600 text-sm"></i> Atestados
+                </a>
+                {% endif %}
+
+                {% if has_perm('view_eleitoral') %}
+                <a href="{{ url_for('eleitoral_index') }}"
+                   class="h-8 px-3 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0B5D3B] hover:bg-white dark:text-gray-200 dark:hover:bg-gray-700 border border-transparent hover:border-slate-200 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                   title="Mapeamento Eleitoral">
+                    <i class="ph ph-map-trifold text-slate-500 text-sm"></i> Eleitoral
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
 
     <main class="max-w-5xl mx-auto px-4 mt-8">
         
