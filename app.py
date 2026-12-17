@@ -5957,6 +5957,29 @@ def registrar_ponto_facial():
         except (TypeError, ValueError):
             confianca_val = None
 
+    # Auto-aprendizado seguro: se reconheceu com alta confiança (dist <= 0.44) e o servidor
+    # ainda tem menos de 3 descritores, aprende a iluminação real do local automaticamente!
+    novo_desc_raw = dados.get("descriptor_capturado")
+    if (
+        origem_final in ("FACIAL_CONFIRMADA", "FACIAL_1_1")
+        and confianca_val is not None
+        and confianca_val <= 0.44
+        and novo_desc_raw
+    ):
+        desc_ok = _normalizar_um_descriptor(novo_desc_raw)
+        if desc_ok:
+            atuais = _parse_face_descriptors(funcionario.face_descriptor)
+            if 0 < len(atuais) < 3:
+                # Só adiciona se trouxer variação útil (distância mínima >= 0.22 dos existentes)
+                min_dist = min(
+                    math.sqrt(sum((a - b) ** 2 for a, b in zip(desc_ok, ex)))
+                    for ex in atuais
+                )
+                if min_dist >= 0.22:
+                    atuais.append(desc_ok)
+                    funcionario.face_descriptor = json.dumps(atuais, separators=(",", ":"))
+                    funcionario.face_descriptor_atualizado_em = agora_br
+
     precisao_val = None
     if acc not in (None, "", "None"):
         try:
@@ -6272,12 +6295,21 @@ def salvar_descritor_lote():
 
 @app.route("/ponto-facial")
 def ponto_portal():
-    """Página principal do portal de ponto facial/coletivo (otimizada com descritores pré-calculados)."""
+    """Página principal do portal de ponto facial/coletivo (query projetada ultraleve — não baixa fotos do banco)."""
     local_id = request.args.get("local_id")
-    locais = LocalTrabalho.query.order_by(LocalTrabalho.nome).all()
     local_atual = None
 
-    base_q = Funcionario.query.filter((Funcionario.ativo == True) | (Funcionario.ativo.is_(None)))
+    # Query projetada: traz APENAS colunas leves + flags booleanas se existe foto (evita trafegar MBs de fotos do PostgreSQL!)
+    cols = (
+        Funcionario.id,
+        Funcionario.nome,
+        Funcionario.cpf,
+        Funcionario.face_descriptor,
+        (func.length(func.coalesce(Funcionario.foto_biometria, "")) > 100).label("tem_bio"),
+        (func.length(func.coalesce(Funcionario.foto_3x4_b64, "")) > 100).label("tem_3x4"),
+    )
+    base_q = db.session.query(*cols).filter((Funcionario.ativo == True) | (Funcionario.ativo.is_(None)))
+
     if local_id:
         try:
             local_id_int = int(local_id)
@@ -6293,40 +6325,36 @@ def ponto_portal():
                     .distinct()
                     .all()
                 ]
-                servidores = (
-                    base_q.filter(
-                        (Funcionario.local_trabalho_id == local_id_int) | (Funcionario.id.in_(prof_ids_extra))
-                    )
-                    .order_by(Funcionario.nome)
-                    .all()
-                )
+                filtro_local = (Funcionario.local_trabalho_id == local_id_int)
+                if prof_ids_extra:
+                    filtro_local = filtro_local | (Funcionario.id.in_(prof_ids_extra))
+                linhas = base_q.filter(filtro_local).order_by(Funcionario.nome).all()
             else:
                 flash("Unidade de trabalho não encontrada ou QR Code inválido.", "error")
                 local_id = None
-                servidores = base_q.order_by(Funcionario.nome).all()
+                linhas = base_q.order_by(Funcionario.nome).all()
         else:
             local_id = None
-            servidores = base_q.order_by(Funcionario.nome).all()
+            linhas = base_q.order_by(Funcionario.nome).all()
     else:
-        servidores = base_q.order_by(Funcionario.nome).all()
+        linhas = base_q.order_by(Funcionario.nome).all()
 
-    # Monta payload ultraleve (apenas descritores numéricos de 128 floats — SEM fotos Base64 pesadas!)
     servidores_payload = []
     total_com_descritor = 0
     total_pendentes_extracao = 0
 
-    for s in servidores:
-        descs = _parse_face_descriptors(s.face_descriptor)
-        cpf_dig = "".join(filter(str.isdigit, s.cpf or ""))
-        tem_foto = bool(_obter_foto_referencia_servidor(s))
+    for row in linhas:
+        descs = _parse_face_descriptors(row.face_descriptor)
+        cpf_dig = "".join(filter(str.isdigit, row.cpf or ""))
+        tem_foto = bool(row.tem_bio or row.tem_3x4)
         precisa_extrair = bool(not descs and tem_foto)
         if descs:
             total_com_descritor += 1
         elif precisa_extrair:
             total_pendentes_extracao += 1
         servidores_payload.append({
-            "id": str(s.id),
-            "nome": s.nome,
+            "id": str(row.id),
+            "nome": row.nome,
             "cpf_ult4": cpf_dig[-4:] if len(cpf_dig) >= 4 else "",
             "descriptors": descs,
             "precisa_extrair": precisa_extrair,
@@ -6337,7 +6365,6 @@ def ponto_portal():
         servidores_payload=servidores_payload,
         total_com_descritor=total_com_descritor,
         total_pendentes_extracao=total_pendentes_extracao,
-        locais=locais,
         local_id_selecionado=local_id,
         local_atual_nome=local_atual.nome if local_atual else "Todas as Unidades",
     )

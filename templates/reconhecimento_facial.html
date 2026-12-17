@@ -7,7 +7,7 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="{{ url_for('static', filename='js/face-api.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/face-api.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
 
     <script>
@@ -310,6 +310,14 @@
 
         async function carregarModelosIA() {
             const statusEl = document.getElementById('statusIAHeader');
+            for (let i = 0; i < 60 && typeof faceapi === 'undefined'; i++) {
+                await new Promise(r => setTimeout(r, 100));
+            }
+            if (typeof faceapi === 'undefined') {
+                statusEl.textContent = "IA indisponível";
+                statusEl.className = "text-[10px] font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-200";
+                return;
+            }
             const origens = ['/static/models', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'];
             for (const url of origens) {
                 try {

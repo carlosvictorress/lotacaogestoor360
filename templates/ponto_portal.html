@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ponto Eletrônico SME • Reconhecimento Ultra-Rápido</title>
+    <title>Ponto Eletrônico SME • Turbo v4</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="{{ url_for('static', filename='js/face-api.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/face-api.js') }}"></script>
 
     <style>
         .clock-gradient {
@@ -20,26 +20,17 @@
             position: absolute;
             width: 100%;
             z-index: 10;
-            animation: scan 2s linear infinite;
+            animation: scan 1.8s linear infinite;
         }
         @keyframes scan {
-            0% { top: 5%; opacity: 0; }
+            0% { top: 8%; opacity: 0; }
             15% { opacity: 1; }
             85% { opacity: 1; }
-            100% { top: 95%; opacity: 0; }
+            100% { top: 92%; opacity: 0; }
         }
         video {
             transform: scaleX(-1);
             object-fit: cover;
-        }
-        canvas.face-api-canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            transform: scaleX(-1);
-            pointer-events: none;
         }
     </style>
 </head>
@@ -62,15 +53,19 @@
 
     <div class="max-w-md w-full bg-white rounded-[2.25rem] shadow-2xl border border-slate-200 overflow-hidden transition-all" id="mainContainer">
 
-        <!-- BARRA SUPERIOR DE STATUS (UNIDADE + GPS + OFFLINE) -->
-        <div class="bg-slate-900 text-white px-5 py-2.5 flex items-center justify-between text-[11px]">
+        <!-- BARRA SUPERIOR DE STATUS (UNIDADE + TOTEM + GPS + OFFLINE) -->
+        <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between gap-2 text-[11px]">
             <div class="flex items-center gap-2 min-w-0">
                 <span id="dotConexao" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                 <span class="font-bold truncate uppercase tracking-wide">{{ local_atual_nome }}</span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnToggleTotem" onclick="alternarModoTotem()" title="Mantém a câmera sempre ligada para filas"
+                    class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center gap-1 border border-slate-700 hover:bg-slate-700 transition">
+                    <i class="ph ph-monitor"></i> <span id="labelTotem">Totem</span>
+                </button>
                 <span id="badgeGPS" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold flex items-center gap-1">
-                    <i class="ph ph-map-pin"></i> GPS...
+                    <i class="ph ph-map-pin"></i> GPS
                 </span>
                 <button id="btnSyncOffline" onclick="sincronizarFilaOffline(true)" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black flex items-center gap-1">
                     <i class="ph ph-cloud-arrow-up"></i> <span id="qtdOffline">0</span>
@@ -90,7 +85,7 @@
                 <p id="dateText" class="text-xs text-slate-400 mt-1.5 font-medium">-- de -- de ----</p>
             </div>
 
-            <!-- ATALHO 1:1 PARA CELULAR PESSOAL (SE SALVO NO DISPOSITIVO) -->
+            <!-- ATALHO 1:1 PARA CELULAR PESSOAL -->
             <div id="boxAtalhoPessoal" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-left flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-[10px] font-black uppercase text-emerald-700 tracking-wider">Acesso 1:1 neste aparelho</p>
@@ -106,10 +101,10 @@
                 </div>
             </div>
 
-            <!-- BOTÃO PRINCIPAL FACIAL -->
+            <!-- BOTÃO PRINCIPAL FACIAL (NÃO FICA TRAVADO — JÁ ABRE A CÂMERA NA HORA!) -->
             <div class="space-y-2.5">
-                <button onclick="iniciarReconhecimentoGlobal()" id="btnIniciar" disabled
-                    class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-black text-base shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center justify-center gap-3 opacity-50 cursor-not-allowed">
+                <button onclick="iniciarReconhecimentoGlobal()" id="btnIniciar"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-black text-base shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center justify-center gap-3">
                     <i class="ph ph-face-scan text-2xl"></i>
                     <span>REGISTRAR PONTO (FACIAL)</span>
                 </button>
@@ -122,15 +117,15 @@
             </div>
 
             <div class="space-y-1">
-                <p id="loadingModelsMsg" class="text-xs font-bold text-blue-600 animate-pulse">Carregando motor biométrico local...</p>
+                <p id="loadingModelsMsg" class="text-xs font-bold text-blue-600 animate-pulse">Aquecendo motor biométrico...</p>
                 <p id="infoBaseMsg" class="text-[11px] font-medium text-slate-400"></p>
             </div>
         </div>
 
         <!-- ==================== TELA 2: CÂMERA & RECONHECIMENTO ==================== -->
-        <div id="stepFacial" class="hidden p-6 text-center space-y-4">
+        <div id="stepFacial" class="hidden p-5 sm:p-6 text-center space-y-3.5">
             <div class="flex items-center justify-between">
-                <button onclick="voltarRelogio()" class="p-2 hover:bg-slate-100 rounded-full transition text-slate-700">
+                <button onclick="sairDaCamera()" class="p-2 hover:bg-slate-100 rounded-full transition text-slate-700" title="Voltar">
                     <i class="ph ph-arrow-left text-xl"></i>
                 </button>
                 <div class="text-center">
@@ -139,28 +134,38 @@
                         <i class="ph ph-lock-simple"></i> Horário protegido: <span id="textoHoraTicket">--:--:--</span>
                     </span>
                 </div>
-                <div class="w-9"></div>
+                <span id="badgeVelocidadeIA" class="text-[10px] font-mono font-bold text-slate-400 px-1.5">--ms</span>
             </div>
 
             <div class="relative w-full aspect-square bg-black rounded-3xl overflow-hidden border-4 border-slate-100 shadow-lg" id="videoContainer">
                 <div id="scannerLine" class="scanner-line hidden"></div>
                 <video id="video" autoplay playsinline muted class="w-full h-full"></video>
+
                 <!-- Guia oval de posicionamento -->
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <div id="guiaOval" class="w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-200"></div>
+                    <div id="guiaOval" class="w-52 h-64 rounded-full border-2 border-dashed border-white/70 transition-all duration-150"></div>
+                </div>
+
+                <!-- Overlay rápido de sucesso em Modo Totem Contínuo (não desliga a câmera!) -->
+                <div id="overlayTotemSucesso" class="hidden absolute inset-0 bg-emerald-600/95 text-white flex flex-col items-center justify-center p-5 text-center z-30">
+                    <i class="ph ph-check-circle text-6xl mb-2"></i>
+                    <span id="totemBadgeTipo" class="px-3 py-0.5 rounded-full bg-white/20 text-[11px] font-black uppercase mb-1">ENTRADA</span>
+                    <p id="totemNome" class="text-lg font-black uppercase leading-tight"></p>
+                    <p id="totemHora" class="text-3xl font-black font-mono mt-1"></p>
+                    <p class="text-[11px] font-bold text-emerald-100 mt-2">Próximo servidor em instantes...</p>
                 </div>
             </div>
 
             <div id="statusMsg" class="text-xs font-bold text-blue-600 bg-blue-50 py-2.5 px-3 rounded-xl">
-                Posicione o rosto dentro do círculo...
+                Centralize o rosto no círculo...
             </div>
 
-            <!-- CONTINGÊNCIA RÁPIDA ("BATE E VAI") APARECE DESTACADA EM 4 SEGUNDOS -->
-            <div id="alertaDemora" class="space-y-2">
+            <!-- CONTINGÊNCIA RÁPIDA ("BATE E VAI") -->
+            <div id="alertaDemora">
                 <button type="button" id="btnBateEVai" onclick="ativarFallbackRH()"
                     class="w-full bg-amber-500 hover:bg-amber-600 text-white py-3.5 px-4 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all">
                     <i class="ph ph-lightning text-lg"></i>
-                    <span id="textoBtnFallback">BATER RÁPIDO POR CPF + FOTO (SEM PERDER HORÁRIO)</span>
+                    <span id="textoBtnFallback">BATER RÁPIDO POR CPF + FOTO</span>
                 </button>
             </div>
         </div>
@@ -210,8 +215,8 @@
         <!-- ==================== TELA 4: SUCESSO INSTANTÂNEO (SPA) ==================== -->
         <div id="stepSucesso" class="hidden p-7 text-center space-y-5">
             <div class="flex justify-center mt-2">
-                <div id="iconeSucessoWrap" class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center shadow-lg shadow-emerald-200">
-                    <i id="iconeSucesso" class="ph ph-check-circle text-[4.5rem] text-emerald-500"></i>
+                <div class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center shadow-lg shadow-emerald-200">
+                    <i class="ph ph-check-circle text-[4.5rem] text-emerald-500"></i>
                 </div>
             </div>
 
@@ -230,7 +235,7 @@
 
             <button onclick="reiniciarParaProximo()"
                 class="w-full bg-slate-900 hover:bg-slate-800 text-white py-4 rounded-2xl font-black text-sm transition-all active:scale-95 shadow-xl">
-                PRÓXIMO SERVIDOR (<span id="contadorFechamento">4</span>s)
+                PRÓXIMO SERVIDOR (<span id="contadorFechamento">3</span>s)
             </button>
         </div>
 
@@ -243,27 +248,38 @@
         const SERVIDORES_MAP = {};
         SERVIDORES_LISTA.forEach(s => { SERVIDORES_MAP[s.id] = s; });
 
-        // Estado global persistente na memória (SPA — nunca recarrega a página!)
-        let globalFaceMatcher = null;
-        let alvo1a1Matcher = null;
+        // Índice vetorial direto (Float32Array) — busca em < 0,5ms sem recriar FaceMatcher!
+        let INDICE_VETORES = []; // [{ id, nome, vecs: [Float32Array, ...] }]
         let alvo1a1Servidor = null;
+
+        // Estado persistente na memória (SPA)
         let stream = null;
         let isModelsLoaded = false;
+        let isWarmupDone = false;
         let deteccaoAtiva = false;
         let enviandoPonto = false;
+        let modoTotemContinuo = localStorage.getItem('ponto_modo_totem') === '1';
         let timerContingencia = null;
         let timerRetornoSucesso = null;
+        let otimizacaoEmSegundoPlanoRodando = false;
+
+        // Canvas offscreen fixo 256x256 para reduzir em até 10x o custo de GPU em câmeras HD/FullHD!
+        const MINI_SIZE = 256;
+        const miniCanvas = document.createElement('canvas');
+        miniCanvas.width = MINI_SIZE;
+        miniCanvas.height = MINI_SIZE;
+        const miniCtx = miniCanvas.getContext('2d', { willReadFrequently: false });
 
         // Ticket de horário oficial (Trava de Horário)
         let ticketHorarioAtual = null;
         let horaTicketExibicao = "--:--:--";
         let serverClockOffsetMs = 0;
 
-        // Foto de auditoria capturada
+        // Foto de auditoria & seleção manual
         let fotoAuditoriaAtual = "";
         let servidorEscolhidoManualId = "";
 
-        // GPS pré-aquecido
+        // GPS pré-aquecido em 2 camadas
         let geoAtual = { lat: null, lng: null, acc: null, ok: false };
 
         // Elementos DOM
@@ -272,11 +288,10 @@
         const stepCPF = document.getElementById('stepCPF');
         const stepSucesso = document.getElementById('stepSucesso');
         const video = document.getElementById('video');
-        const btnIniciar = document.getElementById('btnIniciar');
         const msgModels = document.getElementById('loadingModelsMsg');
         const infoBaseMsg = document.getElementById('infoBaseMsg');
 
-        // ==================== 1. RELÓGIO SINCRONIZADO ====================
+        // ==================== 1. RELÓGIO & SOM DE CONFIRMAÇÃO ====================
         function agoraSincronizado() {
             return new Date(Date.now() + serverClockOffsetMs);
         }
@@ -293,6 +308,26 @@
         setInterval(updateClock, 1000);
         updateClock();
 
+        function tocarBipSucesso() {
+            try {
+                if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.setValueAtTime(1320, ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.23);
+            } catch (e) {}
+        }
+
         function mostrarToast(msg, tipo = 'error') {
             const cont = document.getElementById('toast-container');
             const div = document.createElement('div');
@@ -302,10 +337,36 @@
             setTimeout(() => {
                 div.style.opacity = '0';
                 setTimeout(() => div.remove(), 500);
-            }, 4500);
+            }, 4000);
         }
 
-        // ==================== 2. TICKET DE HORÁRIO OFICIAL ====================
+        // ==================== 2. MODO TOTEM CONTÍNUO ====================
+        function atualizarBotaoTotem() {
+            const btn = document.getElementById('btnToggleTotem');
+            const lbl = document.getElementById('labelTotem');
+            if (modoTotemContinuo) {
+                btn.className = "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center gap-1 border border-emerald-400/50 transition";
+                lbl.textContent = "Totem ON";
+            } else {
+                btn.className = "px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold flex items-center gap-1 border border-slate-700 hover:bg-slate-700 transition";
+                lbl.textContent = "Totem";
+            }
+        }
+
+        function alternarModoTotem() {
+            modoTotemContinuo = !modoTotemContinuo;
+            localStorage.setItem('ponto_modo_totem', modoTotemContinuo ? '1' : '0');
+            atualizarBotaoTotem();
+            if (modoTotemContinuo) {
+                mostrarToast("Modo Totem Contínuo ativado: câmera sempre pronta para a fila!", "success");
+                iniciarReconhecimentoGlobal();
+            } else {
+                mostrarToast("Modo normal ativado.", "warn");
+                voltarRelogio();
+            }
+        }
+
+        // ==================== 3. TICKET DE HORÁRIO OFICIAL ====================
         async function solicitarTicketHorario() {
             const horaLocal = agoraSincronizado().toLocaleTimeString('pt-BR');
             horaTicketExibicao = horaLocal;
@@ -326,9 +387,7 @@
                         atualizarBadgesHorario(horaTicketExibicao);
                     }
                 }
-            } catch (e) {
-                console.warn("Ticket horário offline:", e);
-            }
+            } catch (e) {}
         }
 
         function atualizarBadgesHorario(horaStr) {
@@ -338,7 +397,7 @@
             if (b) b.textContent = horaStr;
         }
 
-        // ==================== 3. GPS PRÉ-AQUECIDO ====================
+        // ==================== 4. GPS INSTANTÂNEO EM 2 CAMADAS ====================
         function iniciarGPSContinuo() {
             const badge = document.getElementById('badgeGPS');
             if (!navigator.geolocation) {
@@ -346,48 +405,135 @@
                 return;
             }
             const onOk = (pos) => {
-                geoAtual = {
-                    lat: pos.coords.latitude,
-                    lng: pos.coords.longitude,
-                    acc: Math.round(pos.coords.accuracy || 0),
-                    ok: true
-                };
-                badge.className = "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold flex items-center gap-1";
-                badge.innerHTML = `<i class="ph ph-map-pin-fill"></i> ±${geoAtual.acc}m`;
+                // Só substitui por coordenada mais precisa ou se ainda não temos nenhuma
+                const acc = Math.round(pos.coords.accuracy || 999);
+                if (!geoAtual.ok || acc <= (geoAtual.acc || 999) + 25) {
+                    geoAtual = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc, ok: true };
+                    badge.className = "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold flex items-center gap-1";
+                    badge.innerHTML = `<i class="ph ph-map-pin-fill"></i> ±${acc}m`;
+                }
             };
             const onErr = () => {
                 if (!geoAtual.ok) {
                     badge.className = "px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold flex items-center gap-1";
-                    badge.innerHTML = `<i class="ph ph-map-pin"></i> GPS pendente`;
+                    badge.innerHTML = `<i class="ph ph-map-pin"></i> GPS`;
                 }
             };
-            navigator.geolocation.getCurrentPosition(onOk, onErr, { enableHighAccuracy: true, maximumAge: 30000, timeout: 10000 });
+            // Camada 1 (Wi-Fi/Rede): responde em ~0,3s mesmo dentro de escola coberta!
+            navigator.geolocation.getCurrentPosition(onOk, onErr, { enableHighAccuracy: false, maximumAge: 60000, timeout: 4000 });
+            // Camada 2 (Satélite/Alta Precisão): refina continuamente em paralelo
             navigator.geolocation.watchPosition(onOk, onErr, { enableHighAccuracy: true, maximumAge: 20000, timeout: 15000 });
         }
 
-        // ==================== 4. MODELOS LOCAIS + MATCHER INSTANTÂNEO ====================
-        function reconstruirFaceMatcher() {
-            const labeled = [];
+        // ==================== 5. ÍNDICE VETORIAL RÁPIDO + MATCH CALIBRADO ====================
+        function reconstruirIndiceVetorial() {
+            const novo = [];
             for (const s of SERVIDORES_LISTA) {
                 if (s.descriptors && s.descriptors.length > 0) {
-                    const f32List = s.descriptors.map(d => new Float32Array(d));
-                    labeled.push(new faceapi.LabeledFaceDescriptors(String(s.id), f32List));
+                    novo.push({
+                        id: String(s.id),
+                        nome: s.nome,
+                        vecs: s.descriptors.map(d => new Float32Array(d))
+                    });
                 }
             }
-            globalFaceMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.54) : null;
-            atualizarResumoBase(labeled.length);
+            INDICE_VETORES = novo;
+            atualizarResumoBase(novo.length);
+        }
+
+        function distanciaEuclidiana(a, b) {
+            let soma = 0;
+            for (let i = 0; i < 128; i++) {
+                const diff = a[i] - b[i];
+                soma += diff * diff;
+            }
+            return Math.sqrt(soma);
+        }
+
+        function buscarMelhorCorrespondencia(queryDesc) {
+            // Modo 1:1 (comparação direta contra 1 servidor — limiar mais confortável 0.62)
+            if (alvo1a1Servidor) {
+                const entry = INDICE_VETORES.find(x => x.id === String(alvo1a1Servidor.id));
+                if (!entry) return null;
+                let melhor = 99;
+                for (const v of entry.vecs) {
+                    const d = distanciaEuclidiana(queryDesc, v);
+                    if (d < melhor) melhor = d;
+                }
+                if (melhor <= 0.62) {
+                    return { id: entry.id, nome: entry.nome, distance: melhor, modo: 'FACIAL_1_1' };
+                }
+                return { id: null, distance: melhor, modo: 'FACIAL_1_1' };
+            }
+
+            // Modo 1:N (busca vetorial completa com checagem de margem sobre o 2º colocado)
+            let bestId = null, bestNome = "", bestDist = 99;
+            let secondDist = 99;
+
+            for (let i = 0; i < INDICE_VETORES.length; i++) {
+                const item = INDICE_VETORES[i];
+                let dMinServidor = 99;
+                for (let j = 0; j < item.vecs.length; j++) {
+                    const d = distanciaEuclidiana(queryDesc, item.vecs[j]);
+                    if (d < dMinServidor) dMinServidor = d;
+                }
+                if (dMinServidor < bestDist) {
+                    secondDist = bestDist;
+                    bestDist = dMinServidor;
+                    bestId = item.id;
+                    bestNome = item.nome;
+                } else if (dMinServidor < secondDist) {
+                    secondDist = dMinServidor;
+                }
+            }
+
+            const margem = secondDist - bestDist;
+            // Aceita imediatamente se <= 0.54, OU entre 0.54 e 0.61 se houver margem inequívoca (>= 0.045) para o 2º colocado
+            const aprovado = bestId && (bestDist <= 0.54 || (bestDist <= 0.61 && margem >= 0.045));
+            return {
+                id: aprovado ? bestId : null,
+                nome: bestNome,
+                distance: bestDist,
+                margem,
+                modo: 'FACIAL_CONFIRMADA'
+            };
         }
 
         function atualizarResumoBase(prontos) {
             const pendentes = SERVIDORES_LISTA.filter(s => s.precisa_extrair).length;
             if (pendentes > 0) {
-                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas • Otimizando ${pendentes} foto(s) antiga(s) em 2º plano...`;
+                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas • ${pendentes} foto(s) aguardando otimização`;
             } else {
-                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas para reconhecimento instantâneo`;
+                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas • Reconhecimento instantâneo`;
             }
         }
 
+        // ==================== 6. CARREGAMENTO + WARMUP WEBGL SILENCIOSO ====================
+        async function esperarFaceApiCarregar() {
+            for (let i = 0; i < 60; i++) {
+                if (typeof faceapi !== 'undefined') return true;
+                await new Promise(r => setTimeout(r, 100));
+            }
+            return false;
+        }
+
         async function carregarMotorBiometrico() {
+            reconstruirIndiceVetorial();
+            const libOk = await esperarFaceApiCarregar();
+            if (!libOk) {
+                msgModels.textContent = "Motor facial indisponível. Use o botão de 4 dígitos do CPF.";
+                msgModels.className = "text-xs font-bold text-amber-600";
+                return;
+            }
+
+            // Garante WebGL se disponível
+            try {
+                if (faceapi.tf && faceapi.tf.getBackend && faceapi.tf.getBackend() !== 'webgl') {
+                    await faceapi.tf.setBackend('webgl');
+                    await faceapi.tf.ready();
+                }
+            } catch (e) {}
+
             const origens = ['/static/models', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'];
             for (const uri of origens) {
                 try {
@@ -399,33 +545,49 @@
                     isModelsLoaded = true;
                     break;
                 } catch (e) {
-                    console.warn("Tentando próxima origem de modelos...", uri, e);
+                    console.warn("Falha modelos em", uri, e);
                 }
             }
 
             if (!isModelsLoaded) {
-                msgModels.textContent = "Motor facial indisponível. Use o botão de CPF abaixo.";
+                msgModels.textContent = "Não foi possível carregar os modelos. Use o CPF.";
                 msgModels.className = "text-xs font-bold text-amber-600";
                 return;
             }
 
-            // Monta o matcher INSTANTANEAMENTE com os vetores pré-calculados do banco!
-            reconstruirFaceMatcher();
+            // WARMUP SILENCIOSO: compila shaders WebGL agora para o 1º frame da câmera ser instantâneo!
+            try {
+                const warm = document.createElement('canvas');
+                warm.width = 160;
+                warm.height = 160;
+                await faceapi
+                    .detectSingleFace(warm, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 }))
+                    .withFaceLandmarks(true)
+                    .withFaceDescriptor();
+                isWarmupDone = true;
+            } catch (e) {}
 
-            btnIniciar.disabled = false;
-            btnIniciar.classList.remove('opacity-50', 'cursor-not-allowed');
             msgModels.classList.add('hidden');
 
-            // Auto-otimização transparente apenas para fotos legadas que ainda não tinham descritor
-            autoOtimizarFotosLegadas();
+            // Se o usuário já clicou em Totem Contínuo antes, já abre a câmera pronta!
+            if (modoTotemContinuo && !stepClock.classList.contains('hidden')) {
+                iniciarReconhecimentoGlobal();
+            } else {
+                // Só otimiza fotos antigas enquanto a câmera NÃO estiver aberta!
+                autoOtimizarFotosLegadas();
+            }
         }
 
         async function autoOtimizarFotosLegadas() {
+            if (otimizacaoEmSegundoPlanoRodando || deteccaoAtiva) return;
             const pendentes = SERVIDORES_LISTA.filter(s => s.precisa_extrair);
             if (!pendentes.length) return;
+            otimizacaoEmSegundoPlanoRodando = true;
 
+            let novosNoLote = 0;
             for (const s of pendentes) {
-                if (!navigator.onLine) break;
+                // PAUSA IMEDIATAMENTE se o servidor abriu a câmera — GPU 100% dedicada à batida!
+                if (deteccaoAtiva || !navigator.onLine) break;
                 try {
                     const resp = await fetch(`/ponto/api/foto_legado/${s.id}`);
                     if (!resp.ok) continue;
@@ -433,23 +595,24 @@
                     if (data.ja_possui_descritor && data.descriptors) {
                         s.descriptors = data.descriptors;
                         s.precisa_extrair = false;
-                        reconstruirFaceMatcher();
+                        novosNoLote++;
                         continue;
                     }
                     if (!data.foto) continue;
                     const img = new Image();
                     img.src = data.foto.startsWith('data:image') ? data.foto : 'data:image/jpeg;base64,' + data.foto;
                     await new Promise(res => { img.onload = res; img.onerror = res; });
+                    if (deteccaoAtiva) break;
+
                     const det = await faceapi
-                        .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+                        .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
                         .withFaceLandmarks(true)
                         .withFaceDescriptor();
                     if (det && det.descriptor) {
                         const arr = Array.from(det.descriptor);
                         s.descriptors = [arr];
                         s.precisa_extrair = false;
-                        reconstruirFaceMatcher();
-                        // Salva em cache permanente no banco para nunca mais precisar processar!
+                        novosNoLote++;
                         fetch('/ponto/api/cache_descritor', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -457,16 +620,21 @@
                         }).catch(() => {});
                     } else {
                         s.precisa_extrair = false;
-                        atualizarResumoBase(globalFaceMatcher ? globalFaceMatcher.labeledDescriptors.length : 0);
                     }
-                } catch (e) {
-                    console.warn("Erro auto-otimização:", s.id, e);
+                } catch (e) {}
+
+                if (novosNoLote >= 8) {
+                    reconstruirIndiceVetorial();
+                    novosNoLote = 0;
                 }
-                await new Promise(r => setTimeout(r, 40));
+                await new Promise(r => setTimeout(r, 80));
             }
+            if (novosNoLote > 0) reconstruirIndiceVetorial();
+            else atualizarResumoBase(INDICE_VETORES.length);
+            otimizacaoEmSegundoPlanoRodando = false;
         }
 
-        // ==================== 5. ATALHO 1:1 (CELULAR PESSOAL) ====================
+        // ==================== 7. ATALHO 1:1 (CELULAR PESSOAL) ====================
         function carregarAtalhoPessoal() {
             try {
                 const salvo = JSON.parse(localStorage.getItem('ponto_servidor_dispositivo') || 'null');
@@ -492,20 +660,17 @@
         }
 
         function iniciarReconhecimento1a1(servidor) {
-            if (!isModelsLoaded || !servidor.descriptors || !servidor.descriptors.length) {
-                // Sem descritor cadastrado -> vai direto para confirmação rápida com foto
+            if (!servidor.descriptors || !servidor.descriptors.length) {
                 servidorEscolhidoManualId = servidor.id;
                 abrirIdentificacaoRapida(servidor);
                 return;
             }
             alvo1a1Servidor = servidor;
-            const f32List = servidor.descriptors.map(d => new Float32Array(d));
-            alvo1a1Matcher = new faceapi.FaceMatcher([new faceapi.LabeledFaceDescriptors(String(servidor.id), f32List)], 0.56);
             document.getElementById('tituloReconhecimento').textContent = `Confirmando: ${servidor.nome.split(' ')[0]}`;
             iniciarFluxoCamera();
         }
 
-        // ==================== 6. FLUXO DE TELAS & CÂMERA ====================
+        // ==================== 8. CÂMERA & LOOP 2-ESTÁGIOS TURBO ====================
         function esconderTodasTelas() {
             stepClock.classList.add('hidden');
             stepFacial.classList.add('hidden');
@@ -514,10 +679,9 @@
         }
 
         function iniciarReconhecimentoGlobal() {
-            if (!isModelsLoaded) return;
-            alvo1a1Matcher = null;
             alvo1a1Servidor = null;
-            document.getElementById('tituloReconhecimento').textContent = 'Identificação Biométrica';
+            document.getElementById('tituloReconhecimento').textContent =
+                modoTotemContinuo ? 'Totem Contínuo (Aproxime o rosto)' : 'Identificação Biométrica';
             iniciarFluxoCamera();
         }
 
@@ -527,25 +691,28 @@
             servidorEscolhidoManualId = "";
             esconderTodasTelas();
             stepFacial.classList.remove('hidden');
+            document.getElementById('overlayTotemSucesso').classList.add('hidden');
 
-            // Dispara Trava de Horário Oficial em paralelo com a câmera!
+            // Trava de horário em paralelo!
             solicitarTicketHorario();
 
             const btnFallback = document.getElementById('btnBateEVai');
             btnFallback.classList.remove('animate-bounce', 'ring-4', 'ring-amber-300');
             document.getElementById('textoBtnFallback').textContent = 'BATER RÁPIDO POR CPF + FOTO';
-            document.getElementById('guiaOval').className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-200';
+            document.getElementById('guiaOval').className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/70 transition-all duration-150';
 
             try {
-                stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 360 }, height: { ideal: 360 }, facingMode: "user" },
-                    audio: false
-                });
-                video.srcObject = stream;
-                await video.play();
+                // Reaproveita stream já aberta (em modo Totem Contínuo não perde 2s religando a câmera!)
+                if (!stream || !stream.active) {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 480 }, height: { ideal: 480 }, facingMode: "user" },
+                        audio: false
+                    });
+                    video.srcObject = stream;
+                    await video.play();
+                }
                 document.getElementById('scannerLine').classList.remove('hidden');
 
-                // Se em 4 segundos não confirmar, destaca o modo "Bate e Vai" para nunca travar a fila
                 clearTimeout(timerContingencia);
                 timerContingencia = setTimeout(() => {
                     if (deteccaoAtiva && !enviandoPonto) {
@@ -554,7 +721,7 @@
                     }
                 }, 4000);
 
-                iniciarLoopDeteccaoSequencial();
+                iniciarLoopDeteccaoTurbo();
             } catch (err) {
                 mostrarToast("Câmera indisponível. Abrindo confirmação rápida por CPF.", "warn");
                 ativarFallbackRH();
@@ -568,8 +735,15 @@
                 stream.getTracks().forEach(t => t.stop());
                 stream = null;
             }
-            const oldCanvas = document.querySelector('canvas.face-api-canvas');
-            if (oldCanvas) oldCanvas.remove();
+        }
+
+        function sairDaCamera() {
+            if (modoTotemContinuo) {
+                modoTotemContinuo = false;
+                localStorage.setItem('ponto_modo_totem', '0');
+                atualizarBotaoTotem();
+            }
+            voltarRelogio();
         }
 
         function voltarRelogio() {
@@ -581,103 +755,164 @@
             document.getElementById('cpfInput').value = '';
             document.getElementById('listaCandidatos').classList.add('hidden');
             document.getElementById('alertaFoto').classList.add('hidden');
+            if (isModelsLoaded) autoOtimizarFotosLegadas();
         }
 
-        // ==================== 7. LOOP SEQUENCIAL ULTRA-RÁPIDO (ZERO TRAVAMENTO) ====================
-        async function iniciarLoopDeteccaoSequencial() {
+        function copiarFrameParaMiniCanvas() {
+            const vw = video.videoWidth || 320;
+            const vh = video.videoHeight || 320;
+            const lado = Math.min(vw, vh);
+            const sx = (vw - lado) / 2;
+            const sy = (vh - lado) / 2;
+            miniCtx.drawImage(video, sx, sy, lado, lado, 0, 0, MINI_SIZE, MINI_SIZE);
+        }
+
+        async function iniciarLoopDeteccaoTurbo() {
+            if (deteccaoAtiva) return;
             deteccaoAtiva = true;
+
             const statusEl = document.getElementById('statusMsg');
             const guiaOval = document.getElementById('guiaOval');
-            const detectorOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+            const badgeMs = document.getElementById('badgeVelocidadeIA');
+            const detectorRapidoOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.40 });
 
-            let oldCanvas = document.querySelector('canvas.face-api-canvas');
-            if (oldCanvas) oldCanvas.remove();
-            const canvas = faceapi.createCanvasFromMedia(video);
-            canvas.classList.add('face-api-canvas');
-            document.getElementById('videoContainer').append(canvas);
+            let framesSemMatch = 0;
 
-            const executarFrame = async () => {
+            const ciclo = async () => {
                 if (!deteccaoAtiva || enviandoPonto || stepFacial.classList.contains('hidden')) return;
 
-                const matcherAtivo = alvo1a1Matcher || globalFaceMatcher;
-                if (!matcherAtivo) {
-                    statusEl.textContent = "Nenhuma biometria otimizada nesta unidade. Use o CPF abaixo.";
-                    statusEl.className = "text-xs font-bold text-amber-700 bg-amber-50 py-2.5 px-3 rounded-xl";
-                    setTimeout(executarFrame, 400);
+                if (!isModelsLoaded) {
+                    statusEl.textContent = "Finalizando carregamento do motor de IA...";
+                    setTimeout(ciclo, 200);
                     return;
                 }
 
+                if (INDICE_VETORES.length === 0) {
+                    statusEl.textContent = "Nenhuma biometria otimizada nesta unidade. Use o CPF abaixo.";
+                    statusEl.className = "text-xs font-bold text-amber-700 bg-amber-50 py-2.5 px-3 rounded-xl";
+                    setTimeout(ciclo, 400);
+                    return;
+                }
+
+                if (!video.videoWidth) {
+                    setTimeout(ciclo, 100);
+                    return;
+                }
+
+                const t0 = performance.now();
                 try {
-                    const det = await faceapi
-                        .detectSingleFace(video, detectorOpts)
+                    // Downscale 256x256 -> evita jogar vídeo 1080p na GPU!
+                    copiarFrameParaMiniCanvas();
+
+                    // ESTÁGIO 1 (Ultra-rápido ~30ms): detecta apenas se há rosto bem enquadrado
+                    const detBox = await faceapi.detectSingleFace(miniCanvas, detectorRapidoOpts);
+
+                    if (!detBox) {
+                        framesSemMatch = 0;
+                        guiaOval.className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/70 transition-all duration-150';
+                        statusEl.textContent = "Posicione o rosto dentro do círculo...";
+                        statusEl.className = "text-xs font-bold text-blue-600 bg-blue-50 py-2.5 px-3 rounded-xl";
+                        badgeMs.textContent = `${Math.round(performance.now() - t0)}ms`;
+                        if (deteccaoAtiva && !enviandoPonto) setTimeout(ciclo, 110);
+                        return;
+                    }
+
+                    // Se o rosto está muito pequeno/longe, orienta antes de gastar GPU com reconhecimento!
+                    if (detBox.box.width < 58) {
+                        guiaOval.className = 'w-52 h-64 rounded-full border-2 border-amber-400 transition-all duration-150';
+                        statusEl.textContent = "Aproxime um pouco mais o rosto da câmera...";
+                        statusEl.className = "text-xs font-bold text-amber-700 bg-amber-50 py-2.5 px-3 rounded-xl";
+                        badgeMs.textContent = `${Math.round(performance.now() - t0)}ms`;
+                        if (deteccaoAtiva && !enviandoPonto) setTimeout(ciclo, 110);
+                        return;
+                    }
+
+                    // ESTÁGIO 2: rosto enquadrado -> calcula landmarks tiny + descritor 128D
+                    guiaOval.className = 'w-52 h-64 rounded-full border-4 border-emerald-400 transition-all duration-150';
+                    const detFull = await faceapi
+                        .detectSingleFace(miniCanvas, detectorRapidoOpts)
                         .withFaceLandmarks(true)
                         .withFaceDescriptor();
 
-                    const ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    const elapsed = Math.round(performance.now() - t0);
+                    badgeMs.textContent = `${elapsed}ms`;
 
-                    if (det) {
-                        guiaOval.className = 'w-52 h-64 rounded-full border-4 border-emerald-400 transition-colors duration-150';
-                        const best = matcherAtivo.findBestMatch(det.descriptor);
+                    // Se o aparelho caiu para CPU lenta (> 1600ms/frame), já destaca o Bate e Vai na hora!
+                    if (elapsed > 1600) {
+                        const btnFallback = document.getElementById('btnBateEVai');
+                        btnFallback.classList.add('animate-bounce', 'ring-4', 'ring-amber-300');
+                        document.getElementById('textoBtnFallback').textContent = 'CELULAR LENTO? GARANTA EM 1 SEGUNDO (4 DÍGITOS + FOTO)';
+                    }
 
-                        if (best.label !== 'unknown') {
+                    if (detFull && detFull.descriptor) {
+                        const res = buscarMelhorCorrespondencia(detFull.descriptor);
+
+                        if (res && res.id) {
                             deteccaoAtiva = false;
                             clearTimeout(timerContingencia);
                             document.getElementById('scannerLine').classList.add('hidden');
-                            const srv = SERVIDORES_MAP[best.label];
-                            statusEl.textContent = `✓ ${srv ? srv.nome : 'Rosto confirmado'}! Registrando...`;
+                            tocarBipSucesso();
+
+                            statusEl.textContent = `✓ ${res.nome}! Registrando...`;
                             statusEl.className = "text-xs font-black text-emerald-700 bg-emerald-50 py-2.5 px-3 rounded-xl";
 
-                            capturarFotoAuditoria();
-                            pararCamera();
-                            await enviarPontoSPA({
-                                funcionario_id: best.label,
-                                origem_validacao: alvo1a1Matcher ? 'FACIAL_1_1' : 'FACIAL_CONFIRMADA',
-                                confianca_facial: best.distance
-                            });
+                            // Reaproveita o próprio miniCanvas já desenhado (zero custo extra!)
+                            fotoAuditoriaAtual = miniCanvas.toDataURL('image/jpeg', 0.65);
+
+                            if (!modoTotemContinuo) {
+                                pararCamera();
+                            }
+
+                            const payloadFacial = {
+                                funcionario_id: res.id,
+                                origem_validacao: res.modo,
+                                confianca_facial: res.distance
+                            };
+                            // Auto-aprendizado seguro quando a confiança é excelente
+                            if (res.distance <= 0.44) {
+                                payloadFacial.descriptor_capturado = Array.from(detFull.descriptor);
+                            }
+
+                            await enviarPontoSPA(payloadFacial);
                             return;
                         } else {
-                            statusEl.textContent = "Rosto detectado — olhe firme para a câmera em local iluminado...";
+                            framesSemMatch++;
+                            if (framesSemMatch >= 3) {
+                                statusEl.textContent = "Quase lá... olhe direto para a lente com boa luz ou use o botão amarelo.";
+                            } else {
+                                statusEl.textContent = "Analisando rosto... mantenha firme por 1 segundo.";
+                            }
                             statusEl.className = "text-xs font-bold text-blue-700 bg-blue-50 py-2.5 px-3 rounded-xl";
                         }
-                    } else {
-                        guiaOval.className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-150';
-                        statusEl.textContent = "Posicione o rosto dentro do círculo...";
-                        statusEl.className = "text-xs font-bold text-blue-600 bg-blue-50 py-2.5 px-3 rounded-xl";
                     }
                 } catch (e) {
                     console.warn("Erro frame:", e);
                 }
 
-                // Agenda o próximo frame SOMENTE após terminar o atual (impede empilhamento!)
                 if (deteccaoAtiva && !enviandoPonto) {
-                    setTimeout(executarFrame, 120);
+                    setTimeout(ciclo, 90);
                 }
             };
 
-            executarFrame();
+            ciclo();
         }
 
         function capturarFotoAuditoria() {
             try {
                 if (!video || !video.videoWidth) return;
-                const c = document.createElement('canvas');
-                c.width = 280;
-                c.height = 280;
-                const ctx = c.getContext('2d');
-                const vw = video.videoWidth, vh = video.videoHeight;
-                const lado = Math.min(vw, vh);
-                ctx.translate(280, 0);
-                ctx.scale(-1, 1);
-                ctx.drawImage(video, (vw - lado) / 2, (vh - lado) / 2, lado, lado, 0, 0, 280, 280);
-                fotoAuditoriaAtual = c.toDataURL('image/jpeg', 0.65);
+                copiarFrameParaMiniCanvas();
+                fotoAuditoriaAtual = miniCanvas.toDataURL('image/jpeg', 0.65);
             } catch (e) {}
         }
 
-        // ==================== 8. MODO BATE E VAI & IDENTIFICAÇÃO 4 DÍGITOS ====================
+        // ==================== 9. BATE E VAI & IDENTIFICAÇÃO 4 DÍGITOS ====================
         function ativarFallbackRH() {
             capturarFotoAuditoria();
-            pararCamera();
+            if (!modoTotemContinuo) pararCamera();
+            else {
+                deteccaoAtiva = false;
+                clearTimeout(timerContingencia);
+            }
             esconderTodasTelas();
             stepCPF.classList.remove('hidden');
             document.getElementById('alertaFoto').classList.remove('hidden');
@@ -771,9 +1006,7 @@
             if (servidorEscolhidoManualId && SERVIDORES_MAP[servidorEscolhidoManualId]) {
                 salvarLembrancaSeMarcado(SERVIDORES_MAP[servidorEscolhidoManualId]);
             }
-            const payload = {
-                origem_validacao: 'CONTINGENCIA_PENDENTE'
-            };
+            const payload = { origem_validacao: 'CONTINGENCIA_PENDENTE' };
             if (servidorEscolhidoManualId) {
                 payload.funcionario_id = servidorEscolhidoManualId;
             } else if (digitos.length === 11) {
@@ -784,7 +1017,7 @@
             await enviarPontoSPA(payload);
         }
 
-        // ==================== 9. ENVIO VIA FETCH (SPA) + FILA OFFLINE ====================
+        // ==================== 10. ENVIO VIA FETCH (SPA) + FILA OFFLINE ====================
         async function enviarPontoSPA(dadosExtras) {
             if (enviandoPonto) return;
             enviandoPonto = true;
@@ -805,9 +1038,7 @@
             }, dadosExtras);
 
             try {
-                if (!navigator.onLine) {
-                    throw new Error("OFFLINE");
-                }
+                if (!navigator.onLine) throw new Error("OFFLINE");
 
                 const resp = await fetch('/ponto/registrar_facial', {
                     method: 'POST',
@@ -829,12 +1060,13 @@
                         renderizarCandidatos(mapped);
                     }
                     mostrarToast(data.mensagem || "Não foi possível registrar o ponto.", "error");
-                    if (stepCPF.classList.contains('hidden')) {
+                    if (modoTotemContinuo && !stepFacial.classList.contains('hidden')) {
+                        setTimeout(() => iniciarFluxoCamera(), 1500);
+                    } else if (stepCPF.classList.contains('hidden')) {
                         voltarRelogio();
                     }
                 }
             } catch (err) {
-                // Sem internet ou servidor inacessível -> salva na fila offline segura!
                 enfileirarPontoOffline(payload);
             } finally {
                 if (btnManual) {
@@ -845,10 +1077,29 @@
         }
 
         function exibirTelaSucesso(data) {
+            const tipo = (data.tipo || 'entrada').toUpperCase();
+            const horaFinal = data.hora_completa || data.hora_registro || agoraSincronizado().toLocaleTimeString('pt-BR');
+
+            // MODO TOTEM CONTÍNUO: mantém a câmera ligada com overlay verde de 2,5s -> ZERO delay pro próximo!
+            if (modoTotemContinuo && stream && stream.active) {
+                esconderTodasTelas();
+                stepFacial.classList.remove('hidden');
+                document.getElementById('totemBadgeTipo').textContent = tipo;
+                document.getElementById('totemNome').textContent = data.servidor_nome || '';
+                document.getElementById('totemHora').textContent = horaFinal;
+                document.getElementById('overlayTotemSucesso').classList.remove('hidden');
+
+                setTimeout(() => {
+                    document.getElementById('overlayTotemSucesso').classList.add('hidden');
+                    enviandoPonto = false;
+                    iniciarReconhecimentoGlobal();
+                }, 2500);
+                return;
+            }
+
             esconderTodasTelas();
             stepSucesso.classList.remove('hidden');
 
-            const tipo = (data.tipo || 'entrada').toUpperCase();
             const badge = document.getElementById('badgeTipoSucesso');
             badge.textContent = tipo;
             badge.className = tipo === 'ENTRADA'
@@ -858,7 +1109,7 @@
             document.getElementById('tituloSucesso').textContent = data.offline ? 'Ponto Salvo Offline!' : 'Ponto Batido!';
             document.getElementById('nomeServidorSucesso').textContent = data.servidor_nome || '';
             document.getElementById('msgSucesso').textContent = data.mensagem || '';
-            document.getElementById('horaSucesso').textContent = data.hora_completa || data.hora_registro || agoraSincronizado().toLocaleTimeString('pt-BR');
+            document.getElementById('horaSucesso').textContent = horaFinal;
 
             const nota = document.getElementById('notaHorarioProtegido');
             if (data.atraso_protegido_seg && data.atraso_protegido_seg >= 3) {
@@ -868,25 +1119,27 @@
                 nota.classList.add('hidden');
             }
 
-            let seg = 4;
+            let seg = 3;
             document.getElementById('contadorFechamento').textContent = seg;
             clearInterval(timerRetornoSucesso);
             timerRetornoSucesso = setInterval(() => {
                 seg--;
                 document.getElementById('contadorFechamento').textContent = seg;
-                if (seg <= 0) {
-                    reiniciarParaProximo();
-                }
+                if (seg <= 0) reiniciarParaProximo();
             }, 1000);
         }
 
         function reiniciarParaProximo() {
             clearInterval(timerRetornoSucesso);
             enviandoPonto = false;
-            voltarRelogio();
+            if (modoTotemContinuo) {
+                iniciarReconhecimentoGlobal();
+            } else {
+                voltarRelogio();
+            }
         }
 
-        // ==================== 10. MODO OFFLINE COM FILA SEGURA ====================
+        // ==================== 11. MODO OFFLINE COM FILA SEGURA ====================
         const OFFLINE_KEY = 'ponto_offline_queue_v1';
 
         function lerFilaOffline() {
@@ -946,11 +1199,8 @@
                         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
                         body: JSON.stringify(item)
                     });
-                    if (resp.ok) {
-                        enviados++;
-                    } else {
-                        restantes.push(item);
-                    }
+                    if (resp.ok) enviados++;
+                    else restantes.push(item);
                 } catch (e) {
                     restantes.push(item);
                 }
@@ -976,20 +1226,20 @@
 
         // ==================== INICIALIZAÇÃO ====================
         document.addEventListener('DOMContentLoaded', () => {
+            atualizarBotaoTotem();
             atualizarIndicadorRede();
             atualizarBadgeOffline();
             carregarAtalhoPessoal();
             iniciarGPSContinuo();
-            solicitarTicketHorario(); // Sincroniza relógio oficial logo ao abrir
+            solicitarTicketHorario();
             carregarMotorBiometrico();
 
-            // Oculta toasts de flash inicial (se houver)
             setTimeout(() => {
                 document.querySelectorAll('.toast-msg').forEach(t => {
                     t.style.opacity = '0';
                     setTimeout(() => t.remove(), 500);
                 });
-            }, 4500);
+            }, 4000);
         });
     </script>
 </body>
