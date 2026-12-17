@@ -10,7 +10,8 @@ import math
 import re  # <--- ADICIONE ESTA LINHA AQUI
 import base64
 import pytz
-from datetime import datetime, timedelta, date
+import time
+from datetime import datetime, timedelta, date, timezone
 import sqlite3
 import json
 import hmac
@@ -5642,7 +5643,7 @@ def _gerar_ticket_horario_ponto(local_id=None):
     agora = _agora_brasilia()
     payload = {
         "h": agora.strftime("%Y-%m-%dT%H:%M:%S"),
-        "e": int(datetime.utcnow().timestamp()),
+        "e": int(time.time()),
         "l": str(local_id or ""),
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -5665,7 +5666,7 @@ def _validar_ticket_horario_ponto(ticket, max_idade_seg=120):
         pad = "=" * ((4 - len(b64) % 4) % 4)
         payload = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
         epoch_ticket = int(payload.get("e", 0))
-        epoch_agora = int(datetime.utcnow().timestamp())
+        epoch_agora = int(time.time())
         idade = epoch_agora - epoch_ticket
         if idade < -5 or idade > max_idade_seg:
             return None
@@ -5687,7 +5688,7 @@ def ponto_ticket_horario():
         "hora_iso": agora.strftime("%Y-%m-%dT%H:%M:%S"),
         "hora_exibicao": agora.strftime("%H:%M:%S"),
         "hora_curta": agora.strftime("%H:%M"),
-        "server_epoch_ms": int(datetime.utcnow().timestamp() * 1000),
+        "server_epoch_ms": int(time.time() * 1000),
         "validade_segundos": 120,
     })
 

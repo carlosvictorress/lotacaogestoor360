@@ -296,14 +296,55 @@
             return new Date(Date.now() + serverClockOffsetMs);
         }
 
+        function formatarHoraBrasilia(dateObj) {
+            try {
+                return dateObj.toLocaleTimeString('pt-BR', {
+                    timeZone: 'America/Sao_Paulo',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+            } catch (e) {
+                return dateObj.toLocaleTimeString('pt-BR');
+            }
+        }
+
+        function formatarDataBrasilia(dateObj) {
+            try {
+                return dateObj.toLocaleDateString('pt-BR', {
+                    timeZone: 'America/Sao_Paulo',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
+            } catch (e) {
+                return dateObj.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+            }
+        }
+
+        function formatarIsoBrasilia(dateObj) {
+            try {
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'America/Sao_Paulo',
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit',
+                    hour12: false
+                }).formatToParts(dateObj);
+                const get = (t) => (parts.find(p => p.type === t) || {}).value || '00';
+                const hh = get('hour') === '24' ? '00' : get('hour');
+                return `${get('year')}-${get('month')}-${get('day')}T${hh}:${get('minute')}:${get('second')}`;
+            } catch (e) {
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`;
+            }
+        }
+
         function updateClock() {
             const now = agoraSincronizado();
             const elClock = document.getElementById('clock');
             const elDate = document.getElementById('dateText');
-            if (elClock) elClock.innerText = now.toLocaleTimeString('pt-BR');
-            if (elDate) {
-                elDate.innerText = now.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-            }
+            if (elClock) elClock.innerText = formatarHoraBrasilia(now);
+            if (elDate) elDate.innerText = formatarDataBrasilia(now);
         }
         setInterval(updateClock, 1000);
         updateClock();
@@ -368,7 +409,7 @@
 
         // ==================== 3. TICKET DE HORÁRIO OFICIAL ====================
         async function solicitarTicketHorario() {
-            const horaLocal = agoraSincronizado().toLocaleTimeString('pt-BR');
+            const horaLocal = formatarHoraBrasilia(agoraSincronizado());
             horaTicketExibicao = horaLocal;
             atualizarBadgesHorario(horaLocal);
             ticketHorarioAtual = null;
@@ -383,6 +424,7 @@
                         horaTicketExibicao = data.hora_exibicao;
                         if (data.server_epoch_ms) {
                             serverClockOffsetMs = data.server_epoch_ms - Date.now();
+                            updateClock();
                         }
                         atualizarBadgesHorario(horaTicketExibicao);
                     }
@@ -1078,7 +1120,7 @@
 
         function exibirTelaSucesso(data) {
             const tipo = (data.tipo || 'entrada').toUpperCase();
-            const horaFinal = data.hora_completa || data.hora_registro || agoraSincronizado().toLocaleTimeString('pt-BR');
+            const horaFinal = data.hora_completa || data.hora_registro || formatarHoraBrasilia(agoraSincronizado());
 
             // MODO TOTEM CONTÍNUO: mantém a câmera ligada com overlay verde de 2,5s -> ZERO delay pro próximo!
             if (modoTotemContinuo && stream && stream.active) {
@@ -1161,8 +1203,7 @@
 
         function enfileirarPontoOffline(payload) {
             const agora = agoraSincronizado();
-            const pad = (n) => String(n).padStart(2, '0');
-            const isoLocal = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}T${pad(agora.getHours())}:${pad(agora.getMinutes())}:${pad(agora.getSeconds())}`;
+            const isoLocal = formatarIsoBrasilia(agora);
             const item = Object.assign({}, payload, {
                 origem_validacao: 'OFFLINE_PENDENTE',
                 offline_timestamp: isoLocal
@@ -1177,7 +1218,7 @@
                 offline: true,
                 tipo: 'REGISTRO OFFLINE',
                 servidor_nome: srv ? srv.nome : (payload.cpf || `Final ${payload.ultimos4 || ''}`),
-                hora_completa: agora.toLocaleTimeString('pt-BR'),
+                hora_completa: formatarHoraBrasilia(agora),
                 mensagem: 'Sem internet no momento. Seu horário e foto foram salvos e serão enviados automaticamente quando a conexão voltar.'
             });
         }
