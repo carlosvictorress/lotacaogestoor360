@@ -137,6 +137,11 @@
                                 <td class="px-6 py-3">
                                     <p class="text-xs font-semibold text-[#1D1D1F]">{{ r.data_hora.strftime('%d/%m/%Y') }}</p>
                                     <p class="text-[10px] text-[#0071E3] font-mono">{{ r.data_hora.strftime('%H:%M:%S') }}</p>
+                                    {% if r.hora_confirmacao and r.hora_inicio_tentativa and (r.hora_confirmacao - r.hora_inicio_tentativa).total_seconds() >= 5 %}
+                                    <span class="inline-block mt-0.5 text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded" title="Horário protegido pelo início da tentativa; confirmação em {{ r.hora_confirmacao.strftime('%H:%M:%S') }}">
+                                        Horário protegido
+                                    </span>
+                                    {% endif %}
                                 </td>
                                 <td class="px-6 py-3">
                                     <p class="text-xs font-bold text-[#1D1D1F] uppercase">{{ r.funcionario.nome }}</p>
@@ -160,13 +165,22 @@
                                     {% endif %}
                                 </td>
                                 <td class="px-6 py-3 text-center">
-                                    {% if r.foto_path %}
-                                    <button onclick="abrirQuickLook('{{ url_for('static', filename=r.foto_path) }}')" class="text-[#0071E3] hover:bg-[#0071E3]/10 p-1.5 rounded-md transition-colors">
-                                        <i class="ph ph-eye text-lg"></i>
-                                    </button>
-                                    {% else %}
-                                    <i class="ph ph-minus text-[#D2D2D7]"></i>
-                                    {% endif %}
+                                    <div class="flex flex-col items-center gap-1">
+                                        {% if r.status_validacao == 'PENDENTE_RH' %}
+                                        <span class="text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded uppercase">
+                                            {{ 'Offline · Validar' if r.origem_validacao == 'OFFLINE_PENDENTE' else 'Validar Foto (RH)' }}
+                                        </span>
+                                        {% elif r.origem_validacao == 'FACIAL_1_1' %}
+                                        <span class="text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded uppercase">Facial 1:1</span>
+                                        {% else %}
+                                        <span class="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded uppercase">Facial OK</span>
+                                        {% endif %}
+                                        {% if r.foto_path %}
+                                        <button onclick="abrirQuickLook('{{ url_for('static', filename=r.foto_path) }}')" class="text-[#0071E3] hover:bg-[#0071E3]/10 p-1 rounded-md transition-colors" title="Ver evidência fotográfica">
+                                            <i class="ph ph-eye text-base"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}

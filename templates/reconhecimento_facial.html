@@ -4,18 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestor 360 - Reconhecimento Facial</title>
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="{{ url_for('static', filename='js/face-api.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
-    
+
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { 
-                        sans: ['Inter', '-apple-system', 'sans-serif'], 
-                        mono: ['JetBrains Mono', 'monospace'] 
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
                     },
                     colors: {
                         app: {
@@ -39,39 +40,34 @@
     </script>
 
     <style>
-        body { 
-            background-color: #f5f5f7; 
-            color: #1d1d1f; 
-            -webkit-font-smoothing: antialiased; 
+        body {
+            background-color: #f5f5f7;
+            color: #1d1d1f;
+            -webkit-font-smoothing: antialiased;
             font-family: 'Inter', sans-serif;
         }
-        
-        .bio-card { 
-            background: #ffffff; 
-            border: 1px solid #e5e5e7; 
+        .bio-card {
+            background: #ffffff;
+            border: 1px solid #e5e5e7;
             box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-            transition: all 0.2s ease-in-out; 
+            transition: all 0.2s ease-in-out;
         }
-        .bio-card:hover { 
-            border-color: #ffcc00; 
-            transform: translateY(-2px); 
-            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08); 
+        .bio-card:hover {
+            border-color: #ffcc00;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
         }
-        
-        .scanner-line { 
-            height: 2px; 
-            background: #34c759; 
+        .scanner-line {
+            height: 2px;
+            background: #34c759;
             box-shadow: 0 0 8px #34c759;
-            position: absolute; 
-            width: 100%; 
-            z-index: 20; 
+            position: absolute;
+            width: 100%;
+            z-index: 20;
         }
-
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-thumb { background: #d2d2d7; border-radius: 2px; }
-
-        /* Estilo para o Modal de Opções */
-        #modalOpcoes {
+        #modalOpcoes, #modalCamera, #modalLote {
             backdrop-filter: blur(4px);
             display: none;
         }
@@ -79,18 +75,35 @@
 </head>
 <body class="min-h-screen pb-16">
 
+    <!-- MODAL OPÇÕES -->
     <div id="modalOpcoes" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-        <div class="w-full max-w-xs bg-white rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+        <div class="w-full max-w-xs bg-white rounded-3xl shadow-2xl overflow-hidden">
             <div class="p-6 text-center border-b border-gray-100">
-                <h3 class="font-extrabold text-gray-900">Atualizar Biometria</h3>
-                <p class="text-xs text-gray-500 mt-1" id="nomeServidorModal">Selecione uma opção</p>
+                <h3 class="font-extrabold text-gray-900">Biometria Facial</h3>
+                <p class="text-xs text-gray-500 mt-1 font-semibold" id="nomeServidorModal">Selecione uma opção</p>
+                <p class="text-[11px] text-emerald-600 font-bold mt-1" id="infoDescritoresModal"></p>
             </div>
-            <div class="p-2 space-y-2">
-                <button onclick="dispararCamera()" class="w-full flex items-center gap-4 p-4 hover:bg-gray-50 rounded-2xl transition-colors text-sm font-bold text-blue-600">
-                    <i class="ph ph-camera text-2xl"></i> Abrir Câmera
+            <div class="p-3 space-y-2">
+                <button onclick="abrirCameraAoVivo('substituir')" class="w-full flex items-center gap-3 p-3.5 hover:bg-blue-50 rounded-2xl transition-colors text-xs font-bold text-blue-700 border border-blue-100">
+                    <i class="ph ph-camera text-xl"></i>
+                    <div class="text-left">
+                        <div>Abrir Câmera (Foto Principal)</div>
+                        <div class="text-[10px] font-medium text-blue-500">Substitui foto e gera vetor rápido</div>
+                    </div>
                 </button>
-                <button onclick="document.getElementById('inputArquivo').click()" class="w-full flex items-center gap-4 p-4 hover:bg-gray-50 rounded-2xl transition-colors text-sm font-bold text-gray-700">
-                    <i class="ph ph-image text-2xl"></i> Escolher da Galeria
+                <button onclick="abrirCameraAoVivo('adicionar')" class="w-full flex items-center gap-3 p-3.5 hover:bg-emerald-50 rounded-2xl transition-colors text-xs font-bold text-emerald-700 border border-emerald-100">
+                    <i class="ph ph-plus-circle text-xl"></i>
+                    <div class="text-left">
+                        <div>+ Adicionar Variação de Rosto</div>
+                        <div class="text-[10px] font-medium text-emerald-600">Ex.: com óculos / outra luz (até 3)</div>
+                    </div>
+                </button>
+                <button onclick="escolherDaGaleria('substituir')" class="w-full flex items-center gap-3 p-3.5 hover:bg-gray-50 rounded-2xl transition-colors text-xs font-bold text-gray-700 border border-gray-100">
+                    <i class="ph ph-image text-xl"></i>
+                    <div class="text-left">
+                        <div>Escolher da Galeria</div>
+                        <div class="text-[10px] font-medium text-gray-400">Extrai o vetor biométrico na hora</div>
+                    </div>
                 </button>
             </div>
             <button onclick="fecharModal()" class="w-full p-4 text-xs font-black text-red-500 border-t border-gray-100 hover:bg-red-50 transition-colors">
@@ -99,30 +112,125 @@
         </div>
     </div>
 
+    <!-- MODAL CÂMERA AO VIVO -->
+    <div id="modalCamera" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h3 class="font-extrabold text-sm text-gray-900" id="tituloModalCamera">Capturar Rosto</h3>
+                    <p class="text-[11px] text-gray-500" id="subtituloModalCamera"></p>
+                </div>
+                <button onclick="fecharModalCamera()" class="p-1.5 hover:bg-gray-100 rounded-full">
+                    <i class="ph ph-x text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div class="relative w-full aspect-square bg-black rounded-2xl overflow-hidden">
+                    <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
+                    <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div class="w-52 h-64 rounded-full border-2 border-dashed border-emerald-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]"></div>
+                    </div>
+                </div>
+                <p id="statusCameraModal" class="text-xs font-bold text-center text-blue-600">Enquadre o rosto no centro e clique em Capturar.</p>
+                <button id="btnCapturarAgora" onclick="capturarEProcessarCamera()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg">
+                    <i class="ph ph-aperture text-xl"></i> CAPTURAR E SALVAR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL OTIMIZAÇÃO EM LOTE -->
+    <div id="modalLote" class="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <i class="ph ph-lightning text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-gray-900">Otimizando Biometrias</h3>
+                    <p class="text-xs text-gray-500">Pré-calculando descritores para ponto instantâneo</p>
+                </div>
+            </div>
+            <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+                <div id="barraLote" class="bg-emerald-600 h-3 transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <p id="textoProgressoLote" class="text-xs font-bold text-gray-700 font-mono text-center">Preparando...</p>
+            <div id="resumoLote" class="hidden text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700"></div>
+            <button id="btnFecharLote" onclick="fecharModalLote()" class="hidden w-full py-3 bg-black text-white rounded-xl text-xs font-bold">
+                CONCLUIR
+            </button>
+        </div>
+    </div>
+
     <input type="file" id="inputArquivo" class="hidden" accept="image/*" onchange="processarArquivo(this)">
 
     <header class="sticky top-0 z-50 border-b border-gray-200 bg-white/80 backdrop-blur-md no-print">
-        <div class="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between">
+        <div class="max-w-[1600px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 flex items-center justify-center bg-gray-100 rounded-lg border border-gray-200">
                     <i class="ph ph-detective text-base text-app-text"></i>
                 </div>
                 <div>
                     <h1 class="text-base font-bold tracking-tight text-app-text">Mapeamento Biométrico</h1>
-                    <p class="text-[9px] text-app-text-sec font-bold uppercase tracking-widest">BioID v2.0 • Gestor 360</p>
+                    <p class="text-[9px] text-app-text-sec font-bold uppercase tracking-widest">BioID v3.0 Ultra-Rápido • Vetores 128D</p>
                 </div>
             </div>
-            <a href="{{ url_for('admin_dashboard') }}" class="px-4 py-1.5 bg-black hover:bg-gray-800 text-white rounded-full text-[10px] font-bold transition-all shadow-sm">
-                DASHBOARD
-            </a>
+            <div class="flex items-center gap-2">
+                <span id="statusIAHeader" class="text-[10px] font-bold px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                    Carregando IA local...
+                </span>
+                <button id="btnOtimizarLote" onclick="otimizarTodosPendentes(false)"
+                        class="px-4 py-1.5 {{ 'bg-emerald-600 hover:bg-emerald-700' if pendentes_otimizacao > 0 else 'bg-slate-800 hover:bg-slate-900' }} text-white rounded-full text-[10px] font-bold transition-all shadow-sm flex items-center gap-1.5">
+                    <i class="ph ph-lightning text-sm"></i>
+                    <span id="labelBtnLote">
+                        {% if pendentes_otimizacao > 0 %}
+                            OTIMIZAR EM LOTE (<span id="badgePendentes">{{ pendentes_otimizacao }}</span>)
+                        {% else %}
+                            REOTIMIZAR EM LOTE (<span id="badgePendentes">0</span>)
+                        {% endif %}
+                    </span>
+                </button>
+                <a href="{{ url_for('admin_dashboard') }}" class="px-4 py-1.5 bg-black hover:bg-gray-800 text-white rounded-full text-[10px] font-bold transition-all shadow-sm">
+                    DASHBOARD
+                </a>
+            </div>
         </div>
     </header>
 
-    <main class="max-w-[1600px] mx-auto px-6 mt-8">
+    <main class="max-w-[1600px] mx-auto px-6 mt-6">
+        <!-- BANNER DE OTIMIZAÇÃO BIOMÉTRICA (SEMPRE VISÍVEL) -->
+        <div class="mb-6 p-4 bg-white rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl {{ 'bg-emerald-100 text-emerald-700' if pendentes_otimizacao > 0 else 'bg-slate-100 text-slate-700' }} flex items-center justify-center shrink-0">
+                    <i class="ph ph-lightning text-2xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-extrabold text-gray-900">Aceleração do Ponto Facial (Vetores 128D)</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                        Com foto (Biometria/3x4): <strong class="text-gray-900">{{ total_com_foto }}</strong> ·
+                        Otimizados: <strong class="text-emerald-700" id="statOtimizados">{{ total_otimizados }}</strong> ·
+                        Pendentes: <strong class="text-amber-600" id="statPendentes">{{ pendentes_otimizacao }}</strong>
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <button onclick="otimizarTodosPendentes(false)"
+                        class="flex-1 md:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm flex items-center justify-center gap-2">
+                    <i class="ph ph-lightning text-base"></i>
+                    <span>OTIMIZAR PENDENTES EM LOTE</span>
+                </button>
+                <button onclick="otimizarTodosPendentes(true)"
+                        class="flex-1 md:flex-none px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition-all border border-gray-200 flex items-center justify-center gap-1.5">
+                    <i class="ph ph-arrows-clockwise text-base"></i>
+                    <span>Reotimizar Todos</span>
+                </button>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mb-8 p-3 bg-white rounded-2xl border border-gray-200 shadow-sm">
             <div class="md:col-span-3 relative">
                 <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"></i>
-                <input type="text" id="filtroGeral" onkeyup="filtrarGaleria()" placeholder="Nome, CPF ou Função..." 
+                <input type="text" id="filtroGeral" onkeyup="filtrarGaleria()" placeholder="Nome, CPF ou Função..."
                        class="w-full pl-10 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-black focus:bg-white outline-none transition-all">
             </div>
             <select id="filtroLocal" onchange="filtrarGaleria()" class="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-700 outline-none focus:ring-2 focus:ring-black">
@@ -142,31 +250,47 @@
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-8 gap-4" id="galeriaServidores">
             {% for f in lista_funcionarios %}
-            <div class="card-servidor bio-card rounded-xl overflow-hidden group p-1.5" 
-                 data-nome="{{ f.nome }}" data-cpf="{{ f.cpf }}" data-funcao="{{ f.funcao.nome if f.funcao else '' }}" data-local="{{ f.local_trabalho.nome if f.local_trabalho else '' }}">
-                
+            {% set qtd_desc = desc_counts.get(f.id, 0) %}
+            {% set foto_ref = fotos_ref.get(f.id) %}
+            <div class="card-servidor bio-card rounded-xl overflow-hidden group p-1.5"
+                 data-id="{{ f.id }}"
+                 data-nome="{{ f.nome }}"
+                 data-cpf="{{ f.cpf }}"
+                 data-funcao="{{ f.funcao.nome if f.funcao else '' }}"
+                 data-local="{{ f.local_trabalho.nome if f.local_trabalho else '' }}"
+                 data-qtd-desc="{{ qtd_desc }}"
+                 data-tem-foto="{{ '1' if foto_ref else '0' }}">
+
                 <div class="relative aspect-square overflow-hidden bg-gray-100 rounded-lg border border-gray-200">
                     <div class="scanner-line animate-scan hidden group-hover:block"></div>
-                    
+
                     <div class="absolute inset-0 cursor-pointer z-30 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-sm"
-                         onclick="abrirMenuOpcoes('{{ f.id }}', '{{ f.nome }}')">
+                         onclick="abrirMenuOpcoes('{{ f.id }}', '{{ f.nome|replace("'", "") }}', this)">
                         <i class="ph ph-camera text-2xl text-black mb-1"></i>
                         <span class="text-[8px] font-black uppercase text-black text-center">Atualizar<br>Biometria</span>
                     </div>
 
-                    <img id="img-{{ f.id }}" 
-                         src="{{ f.foto_biometria if f.foto_biometria else 'https://ui-avatars.com/api/?name=' ~ f.nome ~ '&background=e5e7eb&color=374151&size=256' }}" 
+                    <img id="img-{{ f.id }}"
+                         src="{{ foto_ref if foto_ref else 'https://ui-avatars.com/api/?name=' ~ f.nome ~ '&background=e5e7eb&color=374151&size=256' }}"
                          class="profile-pic w-full h-full object-cover">
-                    
+
+                    <div class="absolute top-1.5 left-1.5 z-10" id="badge-desc-{{ f.id }}">
+                        {% if qtd_desc > 0 %}
+                            <span class="px-1.5 py-0.5 rounded-md text-[8px] font-black bg-emerald-600/90 text-white shadow-sm">⚡ {{ qtd_desc }}/3</span>
+                        {% elif foto_ref %}
+                            <span class="px-1.5 py-0.5 rounded-md text-[8px] font-black bg-amber-500/90 text-white shadow-sm">OTIMIZAR</span>
+                        {% endif %}
+                    </div>
+
                     <div class="absolute bottom-1.5 right-1.5 z-10">
-                        <i class="ph ph-fingerprint {{ 'text-system-green' if f.foto_biometria else 'text-gray-300' }} text-xs"></i>
+                        <i class="ph ph-fingerprint {{ 'text-system-green' if foto_ref else 'text-gray-300' }} text-xs"></i>
                     </div>
                 </div>
 
                 <div class="p-2 space-y-1">
                     <h3 class="text-[10px] font-bold uppercase truncate text-black leading-tight">{{ f.nome }}</h3>
                     <p class="text-[9px] font-bold text-gray-500 font-mono tracking-tighter">{{ f.cpf if f.cpf else 'ID: ' ~ f.id }}</p>
-                    
+
                     <div class="pt-1.5 border-t border-gray-100 space-y-0.5">
                         <p class="text-[8px] font-bold text-app-text-sec uppercase truncate italic">{{ f.funcao.nome if f.funcao else 'N/A' }}</p>
                         <p class="text-[8px] font-medium text-gray-400 uppercase truncate">{{ f.local_trabalho.nome if f.local_trabalho else 'SME' }}</p>
@@ -179,10 +303,59 @@
 
     <script>
         let servidorSelecionadoId = null;
+        let servidorSelecionadoNome = "";
+        let modoCapturaAtual = "substituir";
+        let cameraStream = null;
+        let modelosProntos = false;
+
+        async function carregarModelosIA() {
+            const statusEl = document.getElementById('statusIAHeader');
+            const origens = ['/static/models', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'];
+            for (const url of origens) {
+                try {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(url),
+                        faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(url)
+                    ]);
+                    modelosProntos = true;
+                    statusEl.textContent = "IA Pronta (Vetor 128D)";
+                    statusEl.className = "text-[10px] font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+                    return;
+                } catch (e) {
+                    console.warn("Falha ao carregar modelos de", url, e);
+                }
+            }
+            statusEl.textContent = "IA indisponível";
+            statusEl.className = "text-[10px] font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-200";
+        }
+
+        async function extrairDescritorDeFonte(elementoImgOuCanvas) {
+            if (!modelosProntos) return null;
+            const opcoes = [
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }),
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 })
+            ];
+            for (const opt of opcoes) {
+                const det = await faceapi
+                    .detectSingleFace(elementoImgOuCanvas, opt)
+                    .withFaceLandmarks(true)
+                    .withFaceDescriptor();
+                if (det && det.descriptor) {
+                    return Array.from(det.descriptor);
+                }
+            }
+            return null;
+        }
 
         function abrirMenuOpcoes(id, nome) {
             servidorSelecionadoId = id;
+            servidorSelecionadoNome = nome;
+            const card = document.querySelector(`.card-servidor[data-id="${id}"]`);
+            const qtd = card ? parseInt(card.dataset.qtdDesc || '0', 10) : 0;
             document.getElementById('nomeServidorModal').innerText = nome;
+            document.getElementById('infoDescritoresModal').innerText =
+                qtd > 0 ? `${qtd} de 3 variações biométricas otimizadas` : 'Ainda sem vetor biométrico otimizado';
             document.getElementById('modalOpcoes').style.display = 'flex';
         }
 
@@ -190,70 +363,124 @@
             document.getElementById('modalOpcoes').style.display = 'none';
         }
 
-        // OPÇÃO 1: DISPARAR CÂMERA (Antigo capturarFotoSistema agora com controle manual)
-        async function dispararCamera() {
+        async function abrirCameraAoVivo(modo) {
+            modoCapturaAtual = modo;
             fecharModal();
+            document.getElementById('tituloModalCamera').innerText =
+                modo === 'adicionar' ? 'Adicionar Variação Facial' : 'Capturar Foto Principal';
+            document.getElementById('subtituloModalCamera').innerText = servidorSelecionadoNome;
+            document.getElementById('statusCameraModal').innerText = 'Enquadre o rosto no centro com boa iluminação.';
+            document.getElementById('statusCameraModal').className = 'text-xs font-bold text-center text-blue-600';
+            document.getElementById('btnCapturarAgora').disabled = false;
+            document.getElementById('modalCamera').style.display = 'flex';
+
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-                const video = document.createElement('video');
-                video.srcObject = stream;
-                await video.play();
-
-                const canvas = document.createElement('canvas');
-                canvas.width = 400;
-                canvas.height = 400;
-                const ctx = canvas.getContext('2d');
-
-                // Delay curto para focar
-                setTimeout(async () => {
-                    ctx.drawImage(video, 0, 0, 400, 400);
-                    const fotoComprimida = canvas.toDataURL('image/jpeg', 0.6);
-                    enviarAoServidor(servidorSelecionadoId, fotoComprimida);
-                    stream.getTracks().forEach(t => t.stop());
-                }, 1000);
-
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 480 }, height: { ideal: 480 }, facingMode: "user" }
+                });
+                const vid = document.getElementById('videoPreview');
+                vid.srcObject = cameraStream;
+                await vid.play();
             } catch (err) {
+                fecharModalCamera();
                 alert("Erro ao acessar câmera: " + err.message);
             }
         }
 
-        // OPÇÃO 2: PROCESSAR ARQUIVO DA GALERIA
-        function processarArquivo(input) {
-            fecharModal();
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = new Image();
-                    img.onload = function() {
-                        const canvas = document.createElement('canvas');
-                        canvas.width = 400;
-                        canvas.height = 400;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, 400, 400);
-                        const fotoComprimida = canvas.toDataURL('image/jpeg', 0.6);
-                        enviarAoServidor(servidorSelecionadoId, fotoComprimida);
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(input.files[0]);
+        function fecharModalCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(t => t.stop());
+                cameraStream = null;
             }
+            document.getElementById('modalCamera').style.display = 'none';
         }
 
-        // FUNÇÃO DE ENVIO COMUM
-        async function enviarAoServidor(id, foto) {
+        async function capturarEProcessarCamera() {
+            const btn = document.getElementById('btnCapturarAgora');
+            const status = document.getElementById('statusCameraModal');
+            const vid = document.getElementById('videoPreview');
+            btn.disabled = true;
+            status.innerText = 'Analisando rosto e gerando vetor biométrico...';
+            status.className = 'text-xs font-bold text-center text-amber-600';
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 400;
+            const ctx = canvas.getContext('2d');
+            // Recorte quadrado central para evitar distorção do rosto
+            const vw = vid.videoWidth || 400;
+            const vh = vid.videoHeight || 400;
+            const lado = Math.min(vw, vh);
+            const sx = (vw - lado) / 2;
+            const sy = (vh - lado) / 2;
+            ctx.drawImage(vid, sx, sy, lado, lado, 0, 0, 400, 400);
+
+            const fotoComprimida = canvas.toDataURL('image/jpeg', 0.75);
+            const descriptor = await extrairDescritorDeFonte(canvas);
+
+            if (!descriptor) {
+                btn.disabled = false;
+                status.innerText = 'Rosto não detectado com clareza. Aproxime-se, melhore a luz e tente novamente.';
+                status.className = 'text-xs font-bold text-center text-red-600';
+                return;
+            }
+
+            fecharModalCamera();
+            await enviarAoServidor(servidorSelecionadoId, fotoComprimida, descriptor, modoCapturaAtual);
+        }
+
+        function escolherDaGaleria(modo) {
+            modoCapturaAtual = modo;
+            fecharModal();
+            const inp = document.getElementById('inputArquivo');
+            inp.value = '';
+            inp.click();
+        }
+
+        function processarArquivo(input) {
+            if (!input.files || !input.files[0]) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = async function() {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 400;
+                    canvas.height = 400;
+                    const ctx = canvas.getContext('2d');
+                    const lado = Math.min(img.width, img.height);
+                    const sx = (img.width - lado) / 2;
+                    const sy = (img.height - lado) / 2;
+                    ctx.drawImage(img, sx, sy, lado, lado, 0, 0, 400, 400);
+                    const fotoComprimida = canvas.toDataURL('image/jpeg', 0.75);
+                    const descriptor = await extrairDescritorDeFonte(canvas);
+                    if (!descriptor) {
+                        const continuar = confirm("Atenção: A IA não detectou um rosto nítido nesta foto (pode falhar no ponto). Deseja salvar a foto mesmo assim?");
+                        if (!continuar) return;
+                    }
+                    await enviarAoServidor(servidorSelecionadoId, fotoComprimida, descriptor, modoCapturaAtual);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        async function enviarAoServidor(id, foto, descriptor, modo) {
             try {
                 const response = await fetch('/admin/salvar_biometria', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: id, foto: foto })
+                    body: JSON.stringify({ id: id, foto: foto, descriptor: descriptor, modo: modo || 'substituir' })
                 });
 
                 if (response.ok) {
-                    document.getElementById(`img-${id}`).src = foto;
-                    const fotosSalvas = JSON.parse(localStorage.getItem('bioid_fotos') || '{}');
-                    fotosSalvas[id] = foto;
-                    localStorage.setItem('bioid_fotos', JSON.stringify(fotosSalvas));
-                    alert("Biometria atualizada com sucesso!");
+                    const res = await response.json();
+                    if (modo !== 'adicionar' && foto) {
+                        document.getElementById(`img-${id}`).src = foto;
+                    }
+                    atualizarBadgeCard(id, res.qtd_descritores || 0);
+                    alert(res.possui_descritor
+                        ? `Biometria otimizada salva com sucesso! (${res.qtd_descritores}/3 variações prontas para ponto instantâneo)`
+                        : "Foto salva, mas sem vetor facial (use foto frontal nítida para otimizar).");
                 } else {
                     alert("Erro ao salvar no servidor.");
                 }
@@ -262,18 +489,106 @@
             }
         }
 
-        // RESTANTE DAS FUNÇÕES (FILTRO E CONTADOR)
-        document.addEventListener('DOMContentLoaded', () => {
-            const fotosParaCache = {};
-            document.querySelectorAll('.card-servidor').forEach(card => {
-                const img = card.querySelector('.profile-pic');
-                const id = img.id.replace('img-', '');
-                if (img.src.startsWith('data:image')) {
-                    fotosParaCache[id] = img.src;
+        function atualizarBadgeCard(id, qtd) {
+            const card = document.querySelector(`.card-servidor[data-id="${id}"]`);
+            const badge = document.getElementById(`badge-desc-${id}`);
+            if (card) {
+                card.dataset.qtdDesc = String(qtd);
+                card.dataset.temFoto = '1';
+            }
+            if (badge) {
+                badge.innerHTML = qtd > 0
+                    ? `<span class="px-1.5 py-0.5 rounded-md text-[8px] font-black bg-emerald-600/90 text-white shadow-sm">⚡ ${qtd}/3</span>`
+                    : `<span class="px-1.5 py-0.5 rounded-md text-[8px] font-black bg-amber-500/90 text-white shadow-sm">OTIMIZAR</span>`;
+            }
+            recalcularPendentesLote();
+        }
+
+        function recalcularPendentesLote() {
+            const todosCards = Array.from(document.querySelectorAll('.card-servidor'));
+            const pendentes = todosCards.filter(c =>
+                c.dataset.temFoto === '1' && parseInt(c.dataset.qtdDesc || '0', 10) === 0
+            ).length;
+            const otimizados = todosCards.filter(c =>
+                parseInt(c.dataset.qtdDesc || '0', 10) > 0
+            ).length;
+            const sp = document.getElementById('badgePendentes');
+            const stP = document.getElementById('statPendentes');
+            const stO = document.getElementById('statOtimizados');
+            if (sp) sp.textContent = String(pendentes);
+            if (stP) stP.textContent = String(pendentes);
+            if (stO) stO.textContent = String(otimizados);
+        }
+
+        async function otimizarTodosPendentes(forcarTodos = false) {
+            if (!modelosProntos) {
+                alert("Aguarde a IA carregar (canto superior direito) e tente novamente.");
+                return;
+            }
+            const cards = Array.from(document.querySelectorAll('.card-servidor')).filter(c =>
+                c.dataset.temFoto === '1' && (forcarTodos || parseInt(c.dataset.qtdDesc || '0', 10) === 0)
+            );
+            if (!cards.length) {
+                alert(forcarTodos
+                    ? "Nenhum servidor possui foto cadastrada (Biometria ou 3x4) ainda. Clique em um servidor para tirar ou enviar a foto."
+                    : "Todas as fotos já estão otimizadas! Use 'Reotimizar Todos' se quiser regenerar os vetores.");
+                return;
+            }
+
+            document.getElementById('modalLote').style.display = 'flex';
+            document.getElementById('btnFecharLote').classList.add('hidden');
+            document.getElementById('resumoLote').classList.add('hidden');
+
+            let ok = 0, falhas = 0;
+            const loteBuffer = [];
+
+            for (let i = 0; i < cards.length; i++) {
+                const card = cards[i];
+                const id = card.dataset.id;
+                const nome = card.dataset.nome;
+                const img = document.getElementById(`img-${id}`);
+                const pct = Math.round(((i + 1) / cards.length) * 100);
+                document.getElementById('barraLote').style.width = `${pct}%`;
+                document.getElementById('textoProgressoLote').textContent = `${i + 1} / ${cards.length} • ${nome}`;
+
+                try {
+                    const desc = await extrairDescritorDeFonte(img);
+                    if (desc) {
+                        loteBuffer.push({ id: id, descriptor: desc });
+                        atualizarBadgeCard(id, 1);
+                        ok++;
+                    } else {
+                        falhas++;
+                    }
+                } catch (e) {
+                    falhas++;
                 }
-            });
-            localStorage.setItem('bioid_fotos', JSON.stringify(fotosParaCache));
+
+                if (loteBuffer.length >= 10 || i === cards.length - 1) {
+                    if (loteBuffer.length > 0) {
+                        await fetch('/admin/salvar_descritor_lote', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ itens: loteBuffer.splice(0, loteBuffer.length), forcar: forcarTodos })
+                        });
+                    }
+                }
+                await new Promise(r => setTimeout(r, 15));
+            }
+
+            const resumo = document.getElementById('resumoLote');
+            resumo.innerHTML = `<strong>Concluído!</strong><br>⚡ Otimizados: <strong>${ok}</strong> servidor(es).<br>⚠️ Fotos sem rosto nítido: <strong>${falhas}</strong> (recomendado recapturar foto frontal).`;
+            resumo.classList.remove('hidden');
+            document.getElementById('btnFecharLote').classList.remove('hidden');
+        }
+
+        function fecharModalLote() {
+            document.getElementById('modalLote').style.display = 'none';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
             atualizarContador();
+            carregarModelosIA();
         });
 
         function filtrarGaleria() {

@@ -3,18 +3,16 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal do Servidor - Ponto Eletrônico SME</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ponto Eletrônico SME • Reconhecimento Ultra-Rápido</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    <script src="{{ url_for('static', filename='js/face-api.js') }}"></script>
 
     <style>
         .clock-gradient {
             background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
         }
-
         .scanner-line {
             height: 2px;
             background: #10b981;
@@ -22,453 +20,977 @@
             position: absolute;
             width: 100%;
             z-index: 10;
-            animation: scan 2.5s linear infinite;
+            animation: scan 2s linear infinite;
         }
-
         @keyframes scan {
-            0% { top: 0%; opacity: 0; }
-            10% { opacity: 1; }
-            90% { opacity: 1; }
-            100% { top: 100%; opacity: 0; }
+            0% { top: 5%; opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { top: 95%; opacity: 0; }
         }
-
         video {
             transform: scaleX(-1);
             object-fit: cover;
         }
-
-        canvas {
+        canvas.face-api-canvas {
             position: absolute;
             top: 0;
             left: 0;
+            width: 100%;
+            height: 100%;
             transform: scaleX(-1);
+            pointer-events: none;
         }
     </style>
 </head>
 
-<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4 relative">
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-3 sm:p-4 relative select-none">
 
-    {% set ui = namespace(tem_sucesso=false, msg_sucesso='') %}
-    
-    {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-        <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-3">
+    <!-- TOASTS DINÂMICOS -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm ml-auto pointer-events-none">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
             {% for category, message in messages %}
-                {% if category == 'success' or category == 'sucesso' %}
-                    {% set ui.tem_sucesso = true %}
-                    {% set ui.msg_sucesso = message %}
-                {% else %}
-                    <div class="toast-msg px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-bold text-white transition-opacity duration-500 bg-red-500">
-                        <i class="ph ph-warning-circle text-2xl"></i>
-                        {{ message }}
-                    </div>
-                {% endif %}
+            <div class="toast-msg pointer-events-auto px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold text-white transition-opacity duration-500 {{ 'bg-emerald-600' if category in ('success','sucesso') else 'bg-red-500' }}">
+                <i class="ph {{ 'ph-check-circle' if category in ('success','sucesso') else 'ph-warning-circle' }} text-xl"></i>
+                <span>{{ message }}</span>
+            </div>
             {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="max-w-md w-full bg-white rounded-[2.25rem] shadow-2xl border border-slate-200 overflow-hidden transition-all" id="mainContainer">
+
+        <!-- BARRA SUPERIOR DE STATUS (UNIDADE + GPS + OFFLINE) -->
+        <div class="bg-slate-900 text-white px-5 py-2.5 flex items-center justify-between text-[11px]">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="dotConexao" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span class="font-bold truncate uppercase tracking-wide">{{ local_atual_nome }}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="badgeGPS" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold flex items-center gap-1">
+                    <i class="ph ph-map-pin"></i> GPS...
+                </span>
+                <button id="btnSyncOffline" onclick="sincronizarFilaOffline(true)" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black flex items-center gap-1">
+                    <i class="ph ph-cloud-arrow-up"></i> <span id="qtdOffline">0</span>
+                </button>
+            </div>
         </div>
 
-        <script>
-            setTimeout(() => {
-                const toasts = document.querySelectorAll('.toast-msg');
-                toasts.forEach(toast => {
-                    toast.style.opacity = '0';
-                    setTimeout(() => toast.remove(), 500);
-                });
-            }, 5000);
-        </script>
-    {% endif %}
-    {% endwith %}
+        <!-- ==================== TELA 1: RELÓGIO & INÍCIO ==================== -->
+        <div id="stepClock" class="p-6 sm:p-7 text-center space-y-5">
+            <div class="flex justify-center">
+                <img src="/static/logo.jpg" alt="Brasão" class="h-16 rounded-xl">
+            </div>
 
-    <div class="max-w-md w-full bg-white rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden transition-all" id="mainContainer">
+            <div class="clock-gradient rounded-3xl p-5 text-white shadow-inner">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Hora Oficial de Brasília</p>
+                <div id="clock" class="text-5xl font-black font-mono tracking-tight">00:00:00</div>
+                <p id="dateText" class="text-xs text-slate-400 mt-1.5 font-medium">-- de -- de ----</p>
+            </div>
 
-        <div id="stepSucesso" class="{% if not ui.tem_sucesso %}hidden{% endif %} p-8 text-center space-y-6">
-            <div class="flex justify-center mb-2 mt-4">
-                <div class="w-28 h-28 bg-emerald-100 rounded-full flex items-center justify-center animate-bounce shadow-lg shadow-emerald-200">
-                    <i class="ph ph-check-circle text-[5rem] text-emerald-500"></i>
+            <!-- ATALHO 1:1 PARA CELULAR PESSOAL (SE SALVO NO DISPOSITIVO) -->
+            <div id="boxAtalhoPessoal" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-left flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-black uppercase text-emerald-700 tracking-wider">Acesso 1:1 neste aparelho</p>
+                    <p id="nomeAtalhoPessoal" class="text-sm font-extrabold text-slate-900 truncate"></p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="iniciarReconhecimento1a1Salvo()" class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md active:scale-95 transition">
+                        BATER AGORA
+                    </button>
+                    <button onclick="limparServidorSalvo()" title="Trocar servidor" class="p-2 text-slate-400 hover:text-red-500">
+                        <i class="ph ph-x text-base"></i>
+                    </button>
                 </div>
             </div>
-            <h2 class="text-3xl font-black text-slate-900 leading-tight">Ponto Batido!</h2>
-            <p class="text-slate-500 font-medium text-sm px-4">{{ ui.msg_sucesso }}</p>
-            
-            <div class="bg-slate-50 p-5 rounded-3xl border border-slate-100 shadow-inner my-6">
-                <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Horário do Registro</p>
-                <p class="text-4xl font-black text-slate-800 font-mono" id="horaSucesso">00:00</p>
+
+            <!-- BOTÃO PRINCIPAL FACIAL -->
+            <div class="space-y-2.5">
+                <button onclick="iniciarReconhecimentoGlobal()" id="btnIniciar" disabled
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-black text-base shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center justify-center gap-3 opacity-50 cursor-not-allowed">
+                    <i class="ph ph-face-scan text-2xl"></i>
+                    <span>REGISTRAR PONTO (FACIAL)</span>
+                </button>
+
+                <button onclick="abrirIdentificacaoRapida()" id="btnModoRapido"
+                    class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 py-3.5 rounded-2xl font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 border border-slate-200">
+                    <i class="ph ph-keyboard text-lg text-slate-600"></i>
+                    <span>Bater por 4 dígitos do CPF / Modo 1:1</span>
+                </button>
             </div>
-            
-            <button onclick="window.location.href='/ponto-facial{% if local_id_selecionado %}?local_id={{ local_id_selecionado }}{% endif %}'"
-                class="w-full bg-slate-900 hover:bg-slate-800 text-white py-5 rounded-2xl font-bold text-lg transition-all active:scale-95 shadow-xl">
-                FINALIZAR E SAIR
-            </button>
-            <p class="text-[10px] text-slate-400 font-bold uppercase mt-4">O sistema reiniciará em <span id="contadorFechamento">8</span>s</p>
-            
-            <script>
-                {% if ui.tem_sucesso %}
-                const dataAtual = new Date();
-                document.getElementById('horaSucesso').innerText = dataAtual.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-                
-                let segundosRestantes = 8;
-                const intervalo = setInterval(() => {
-                    segundosRestantes--;
-                    document.getElementById('contadorFechamento').innerText = segundosRestantes;
-                    if(segundosRestantes <= 0) {
-                        clearInterval(intervalo);
-                        window.location.href = '/ponto-facial{% if local_id_selecionado %}?local_id={{ local_id_selecionado }}{% endif %}';
-                    }
-                }, 1000);
-                {% endif %}
-            </script>
+
+            <div class="space-y-1">
+                <p id="loadingModelsMsg" class="text-xs font-bold text-blue-600 animate-pulse">Carregando motor biométrico local...</p>
+                <p id="infoBaseMsg" class="text-[11px] font-medium text-slate-400"></p>
+            </div>
         </div>
 
-        <div id="stepClock" class="{% if ui.tem_sucesso %}hidden{% endif %} p-8 text-center space-y-6">
-            <div class="flex justify-center mb-4">
-                <img src="/static/logo.jpg" alt="Brasão Valença" class="h-20">
-            </div>
-
-            <div class="clock-gradient rounded-3xl p-6 text-white shadow-inner">
-                <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Hora Oficial</p>
-                <div id="clock" class="text-5xl font-black font-mono">00:00:00</div>
-                <p id="dateText" class="text-sm text-slate-400 mt-2 font-medium">-- de -- de ----</p>
-            </div>
-
-            <div class="py-4">
-                <h1 class="text-2xl font-black text-slate-900 leading-tight">Olá, Servidor!</h1>
-                <p class="text-slate-500 text-sm mt-2">Pronto para registrar sua frequência?</p>
-            </div>
-
-            <button onclick="iniciarReconhecimentoGlobal()" id="btnIniciar" disabled
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-bold text-lg shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center justify-center gap-3 opacity-50 cursor-not-allowed">
-                <i class="ph ph-face-scan text-2xl"></i>
-                REGISTRAR PONTO
-            </button>
-            <p id="loadingModelsMsg" class="text-xs font-bold text-blue-600 animate-pulse">Iniciando sistema biométrico...</p>
-        </div>
-
-        <div id="stepFacial" class="hidden p-8 text-center space-y-6">
-            <div class="flex items-center gap-3 mb-4">
-                <button onclick="voltarRelogio()" class="p-2 hover:bg-slate-100 rounded-full transition">
+        <!-- ==================== TELA 2: CÂMERA & RECONHECIMENTO ==================== -->
+        <div id="stepFacial" class="hidden p-6 text-center space-y-4">
+            <div class="flex items-center justify-between">
+                <button onclick="voltarRelogio()" class="p-2 hover:bg-slate-100 rounded-full transition text-slate-700">
                     <i class="ph ph-arrow-left text-xl"></i>
                 </button>
-                <h2 class="font-bold text-slate-800">Identificação Biométrica</h2>
+                <div class="text-center">
+                    <h2 class="font-extrabold text-sm text-slate-800" id="tituloReconhecimento">Identificação Biométrica</h2>
+                    <span id="badgeHorarioGarantido" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full mt-0.5">
+                        <i class="ph ph-lock-simple"></i> Horário protegido: <span id="textoHoraTicket">--:--:--</span>
+                    </span>
+                </div>
+                <div class="w-9"></div>
             </div>
 
             <div class="relative w-full aspect-square bg-black rounded-3xl overflow-hidden border-4 border-slate-100 shadow-lg" id="videoContainer">
                 <div id="scannerLine" class="scanner-line hidden"></div>
                 <video id="video" autoplay playsinline muted class="w-full h-full"></video>
+                <!-- Guia oval de posicionamento -->
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div id="guiaOval" class="w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-200"></div>
+                </div>
             </div>
 
-            <div id="statusMsg" class="text-sm font-bold text-blue-600 animate-pulse bg-blue-50 py-2 rounded-lg">
-                Procurando seu rosto...
+            <div id="statusMsg" class="text-xs font-bold text-blue-600 bg-blue-50 py-2.5 px-3 rounded-xl">
+                Posicione o rosto dentro do círculo...
             </div>
 
-            <div id="alertaDemora" class="hidden mt-2">
-                <button type="button" onclick="ativarFallbackRH()" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all animate-bounce">
-                    <i class="ph ph-keyboard text-lg"></i>
-                    BATER PONTO POR CPF
+            <!-- CONTINGÊNCIA RÁPIDA ("BATE E VAI") APARECE DESTACADA EM 4 SEGUNDOS -->
+            <div id="alertaDemora" class="space-y-2">
+                <button type="button" id="btnBateEVai" onclick="ativarFallbackRH()"
+                    class="w-full bg-amber-500 hover:bg-amber-600 text-white py-3.5 px-4 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all">
+                    <i class="ph ph-lightning text-lg"></i>
+                    <span id="textoBtnFallback">BATER RÁPIDO POR CPF + FOTO (SEM PERDER HORÁRIO)</span>
                 </button>
             </div>
-
-            <p class="text-[10px] text-slate-400 uppercase font-black tracking-tighter">
-                Olhe diretamente para a câmera ou use o CPF.
-            </p>
         </div>
 
-        <div id="stepCPF" class="hidden p-8 text-center space-y-4">
-            <div id="alertaFoto" class="hidden bg-amber-50 border border-amber-200 text-amber-700 p-4 rounded-2xl text-left shadow-sm flex items-start gap-3">
-                <i class="ph ph-warning-circle text-2xl mt-0.5"></i>
+        <!-- ==================== TELA 3: BATE E VAI / 4 DÍGITOS / 1:1 ==================== -->
+        <div id="stepCPF" class="hidden p-6 text-center space-y-4">
+            <div class="flex items-center justify-between">
+                <button onclick="voltarRelogio()" class="p-2 hover:bg-slate-100 rounded-full transition text-slate-700">
+                    <i class="ph ph-arrow-left text-xl"></i>
+                </button>
+                <span id="badgeHorarioCPF" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                    <i class="ph ph-lock-simple"></i> Horário garantido: <span id="textoHoraTicketCPF">--:--:--</span>
+                </span>
+                <div class="w-9"></div>
+            </div>
+
+            <div id="alertaFoto" class="hidden bg-amber-50 border border-amber-200 text-amber-800 p-3.5 rounded-2xl text-left flex items-start gap-2.5">
+                <i class="ph ph-shield-check text-xl mt-0.5 shrink-0 text-amber-600"></i>
                 <div>
-                    <h3 class="font-bold text-sm">Confirmação Manual</h3>
-                    <p class="text-xs mt-1 font-medium opacity-90" id="motivoErroFoto">O reconhecimento pela câmera foi ignorado. Digite seu CPF para confirmar.</p>
+                    <h3 class="font-extrabold text-xs">Modo Bate e Vai (Horário Protegido)</h3>
+                    <p class="text-[11px] mt-0.5 font-medium opacity-90" id="motivoErroFoto">Sua foto foi capturada! Informe os 4 últimos dígitos do CPF (ou CPF completo) para garantir seu ponto agora.</p>
                 </div>
             </div>
 
-            <h2 class="text-xl font-black text-slate-900 mt-4" id="cpfTitulo">Identificação por CPF</h2>
+            <div class="text-left space-y-1.5">
+                <label class="text-[10px] font-black text-slate-500 uppercase ml-1">4 últimos dígitos do CPF ou CPF completo</label>
+                <input type="tel" inputmode="numeric" id="cpfInput" autocomplete="off" placeholder="Ex: 1234 ou 000.000.000-00"
+                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 text-xl font-black text-center tracking-wider focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+            </div>
 
-            <form id="pontoForm" method="POST" action="/ponto/registrar_facial" class="space-y-4" onsubmit="return validarEnvio()">
-                <input type="hidden" name="lat" id="lat">
-                <input type="hidden" name="lng" id="lng">
-                <input type="hidden" name="foto_base64" id="foto_base64">
-                <input type="hidden" name="tipo" value="automatico">
-                <input type="hidden" name="funcionario_id" id="inputFuncionarioId">
-                <input type="hidden" name="local_id" value="{{ local_id_selecionado }}">
+            <!-- CANDIDATOS ENCONTRADOS AUTOMATICAMENTE -->
+            <div id="listaCandidatos" class="hidden space-y-2 text-left max-h-48 overflow-y-auto"></div>
 
-                <div class="text-left">
-                    <label class="text-[10px] font-black text-slate-400 uppercase ml-2">Informe seu CPF</label>
-                    <input type="text" name="cpf" id="cpfInput" placeholder="000.000.000-00"
-                        class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-lg font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+            <!-- CHECKBOX LEMBRAR NO CELULAR PESSOAL -->
+            <label class="flex items-center justify-center gap-2 text-xs text-slate-600 font-semibold cursor-pointer">
+                <input type="checkbox" id="chkLembrarDispositivo" class="w-4 h-4 rounded accent-blue-600">
+                <span>Lembrar meu cadastro neste celular (modo 1:1)</span>
+            </label>
+
+            <button type="button" id="btnProsseguirCPF" onclick="confirmarPontoManual()"
+                class="w-full bg-slate-900 hover:bg-black text-white py-4 rounded-2xl font-black text-sm shadow-xl transition-all active:scale-95 flex justify-center items-center gap-2">
+                <span>GARANTIR PONTO AGORA</span>
+                <i class="ph ph-check-circle text-xl"></i>
+            </button>
+        </div>
+
+        <!-- ==================== TELA 4: SUCESSO INSTANTÂNEO (SPA) ==================== -->
+        <div id="stepSucesso" class="hidden p-7 text-center space-y-5">
+            <div class="flex justify-center mt-2">
+                <div id="iconeSucessoWrap" class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center shadow-lg shadow-emerald-200">
+                    <i id="iconeSucesso" class="ph ph-check-circle text-[4.5rem] text-emerald-500"></i>
                 </div>
+            </div>
 
-                <button type="submit" id="btnProsseguirCPF"
-                    class="w-full bg-slate-900 hover:bg-black text-white py-5 rounded-2xl font-bold shadow-xl transition-all active:scale-95 flex justify-center items-center gap-2">
-                    CONFIRMAR PONTO <i class="ph ph-check-circle text-xl"></i>
-                </button>
-            </form>
+            <div>
+                <span id="badgeTipoSucesso" class="inline-block px-3 py-1 rounded-full text-xs font-black uppercase bg-emerald-100 text-emerald-800 mb-2">ENTRADA</span>
+                <h2 class="text-2xl font-black text-slate-900 leading-tight" id="tituloSucesso">Ponto Batido!</h2>
+                <p class="text-sm font-extrabold text-blue-700 uppercase mt-1" id="nomeServidorSucesso"></p>
+                <p class="text-slate-500 font-medium text-xs mt-1 px-2" id="msgSucesso"></p>
+            </div>
 
-            <button onclick="voltarRelogio()" class="text-xs font-bold text-slate-400 hover:text-black transition-colors mt-4">
-                Cancelar e voltar ao início
+            <div class="bg-slate-50 p-4 rounded-3xl border border-slate-100 shadow-inner">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Horário Oficial Gravado</p>
+                <p class="text-4xl font-black text-slate-900 font-mono" id="horaSucesso">00:00:00</p>
+                <p id="notaHorarioProtegido" class="hidden text-[11px] font-bold text-emerald-700 mt-1"></p>
+            </div>
+
+            <button onclick="reiniciarParaProximo()"
+                class="w-full bg-slate-900 hover:bg-slate-800 text-white py-4 rounded-2xl font-black text-sm transition-all active:scale-95 shadow-xl">
+                PRÓXIMO SERVIDOR (<span id="contadorFechamento">4</span>s)
             </button>
         </div>
 
     </div>
 
     <script>
-        const servidoresUnidade = {
-            {% for s in servidores %}
-                "{{ s.cpf|replace('.','')|replace('-','') }}": { 
-                    "id": "{{ s.id }}", 
-                    "nome": "{{ s.nome }}",
-                    "foto": `{{ s.foto_biometria or '' }}`
-                },
-            {% endfor %}
-        };
-    </script>
+        // Dados ultraleves vindos do servidor (SEM fotos Base64 no HTML!)
+        const LOCAL_ID = "{{ local_id_selecionado or '' }}";
+        const SERVIDORES_LISTA = {{ servidores_payload | tojson }};
+        const SERVIDORES_MAP = {};
+        SERVIDORES_LISTA.forEach(s => { SERVIDORES_MAP[s.id] = s; });
 
-    <script>
-    // --- 1. RELÓGIO ---
-    function updateClock() {
-        if(document.getElementById('clock')){
-            const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-BR');
-            const options = { day: 'numeric', month: 'long', year: 'numeric' };
-            document.getElementById('dateText').innerText = now.toLocaleDateString('pt-BR', options);
+        // Estado global persistente na memória (SPA — nunca recarrega a página!)
+        let globalFaceMatcher = null;
+        let alvo1a1Matcher = null;
+        let alvo1a1Servidor = null;
+        let stream = null;
+        let isModelsLoaded = false;
+        let deteccaoAtiva = false;
+        let enviandoPonto = false;
+        let timerContingencia = null;
+        let timerRetornoSucesso = null;
+
+        // Ticket de horário oficial (Trava de Horário)
+        let ticketHorarioAtual = null;
+        let horaTicketExibicao = "--:--:--";
+        let serverClockOffsetMs = 0;
+
+        // Foto de auditoria capturada
+        let fotoAuditoriaAtual = "";
+        let servidorEscolhidoManualId = "";
+
+        // GPS pré-aquecido
+        let geoAtual = { lat: null, lng: null, acc: null, ok: false };
+
+        // Elementos DOM
+        const stepClock = document.getElementById('stepClock');
+        const stepFacial = document.getElementById('stepFacial');
+        const stepCPF = document.getElementById('stepCPF');
+        const stepSucesso = document.getElementById('stepSucesso');
+        const video = document.getElementById('video');
+        const btnIniciar = document.getElementById('btnIniciar');
+        const msgModels = document.getElementById('loadingModelsMsg');
+        const infoBaseMsg = document.getElementById('infoBaseMsg');
+
+        // ==================== 1. RELÓGIO SINCRONIZADO ====================
+        function agoraSincronizado() {
+            return new Date(Date.now() + serverClockOffsetMs);
         }
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
 
-    // --- Variáveis Globais ---
-    let globalFaceMatcher = null;
-    let stream = null;
-    let isModelsLoaded = false;
-    let isBuildingMatcher = false;
-    let detectionInterval;
-    let timeoutDemora;
+        function updateClock() {
+            const now = agoraSincronizado();
+            const elClock = document.getElementById('clock');
+            const elDate = document.getElementById('dateText');
+            if (elClock) elClock.innerText = now.toLocaleTimeString('pt-BR');
+            if (elDate) {
+                elDate.innerText = now.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
 
-    let totalServidores = Object.keys(servidoresUnidade).length;
-    let processados = 0;
+        function mostrarToast(msg, tipo = 'error') {
+            const cont = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            div.className = `toast-msg pointer-events-auto px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold text-white transition-opacity duration-500 ${tipo === 'success' ? 'bg-emerald-600' : (tipo === 'warn' ? 'bg-amber-500' : 'bg-red-500')}`;
+            div.innerHTML = `<i class="ph ${tipo === 'success' ? 'ph-check-circle' : 'ph-warning-circle'} text-xl shrink-0"></i><span>${msg}</span>`;
+            cont.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                setTimeout(() => div.remove(), 500);
+            }, 4500);
+        }
 
-    const stepClock = document.getElementById('stepClock');
-    const stepFacial = document.getElementById('stepFacial');
-    const stepCPF = document.getElementById('stepCPF');
-    const video = document.getElementById('video');
-    const btnIniciar = document.getElementById('btnIniciar');
-    const msgModels = document.getElementById('loadingModelsMsg');
+        // ==================== 2. TICKET DE HORÁRIO OFICIAL ====================
+        async function solicitarTicketHorario() {
+            const horaLocal = agoraSincronizado().toLocaleTimeString('pt-BR');
+            horaTicketExibicao = horaLocal;
+            atualizarBadgesHorario(horaLocal);
+            ticketHorarioAtual = null;
 
-    // --- 2. CARREGAMENTO DOS MODELOS E CRIAÇÃO DO "ÁLBUM" BACKGROUND ---
-    Promise.all([
-        faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-        faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/'),
-        faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/')
-    ]).then(() => {
-        isModelsLoaded = true;
-        
-        // MÁGICA DE UX: Libera o botão imediatamente após carregar o motor (1 a 2 segundos)
-        btnIniciar.disabled = false;
-        btnIniciar.classList.remove('opacity-50', 'cursor-not-allowed');
-        msgModels.innerText = "Preparando álbum de fotos em segundo plano...";
-
-        // Inicia a sincronização das fotos sem travar o usuário
-        buildGlobalFaceMatcher();
-    });
-
-    async function buildGlobalFaceMatcher() {
-        isBuildingMatcher = true;
-        const labeledDescriptors = [];
-        
-        for (const key in servidoresUnidade) {
-            const servidor = servidoresUnidade[key];
-            if (servidor.foto && servidor.foto.length > 100) {
-                try {
-                    const img = new Image();
-                    img.src = servidor.foto.startsWith('data:image') ? servidor.foto : 'data:image/jpeg;base64,' + servidor.foto;
-                    await new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; });
-                    const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
-                    if (detection) {
-                        labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(servidor.id, [detection.descriptor]));
+            if (!navigator.onLine) return;
+            try {
+                const resp = await fetch(`/ponto/ticket_horario?local_id=${encodeURIComponent(LOCAL_ID)}`, { cache: 'no-store' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.ok) {
+                        ticketHorarioAtual = data.ticket;
+                        horaTicketExibicao = data.hora_exibicao;
+                        if (data.server_epoch_ms) {
+                            serverClockOffsetMs = data.server_epoch_ms - Date.now();
+                        }
+                        atualizarBadgesHorario(horaTicketExibicao);
                     }
-                } catch(e) { console.log("Erro na foto ID:", servidor.id) }
+                }
+            } catch (e) {
+                console.warn("Ticket horário offline:", e);
             }
-            processados++;
-            
-            // Atualiza o texto visual mostrando que o sistema não travou
-            if(msgModels && !msgModels.classList.contains('hidden')) {
-                msgModels.innerText = `Sincronizando banco de rostos: ${processados} de ${totalServidores}...`;
+        }
+
+        function atualizarBadgesHorario(horaStr) {
+            const a = document.getElementById('textoHoraTicket');
+            const b = document.getElementById('textoHoraTicketCPF');
+            if (a) a.textContent = horaStr;
+            if (b) b.textContent = horaStr;
+        }
+
+        // ==================== 3. GPS PRÉ-AQUECIDO ====================
+        function iniciarGPSContinuo() {
+            const badge = document.getElementById('badgeGPS');
+            if (!navigator.geolocation) {
+                badge.innerHTML = '<i class="ph ph-warning"></i> Sem GPS';
+                return;
             }
-
-            // Uma pausa minúscula de 10 milissegundos impede a tela do celular de congelar!
-            await new Promise(r => setTimeout(r, 10));
+            const onOk = (pos) => {
+                geoAtual = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    acc: Math.round(pos.coords.accuracy || 0),
+                    ok: true
+                };
+                badge.className = "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold flex items-center gap-1";
+                badge.innerHTML = `<i class="ph ph-map-pin-fill"></i> ±${geoAtual.acc}m`;
+            };
+            const onErr = () => {
+                if (!geoAtual.ok) {
+                    badge.className = "px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold flex items-center gap-1";
+                    badge.innerHTML = `<i class="ph ph-map-pin"></i> GPS pendente`;
+                }
+            };
+            navigator.geolocation.getCurrentPosition(onOk, onErr, { enableHighAccuracy: true, maximumAge: 30000, timeout: 10000 });
+            navigator.geolocation.watchPosition(onOk, onErr, { enableHighAccuracy: true, maximumAge: 20000, timeout: 15000 });
         }
-        
-        if (labeledDescriptors.length > 0) {
-            globalFaceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55); 
+
+        // ==================== 4. MODELOS LOCAIS + MATCHER INSTANTÂNEO ====================
+        function reconstruirFaceMatcher() {
+            const labeled = [];
+            for (const s of SERVIDORES_LISTA) {
+                if (s.descriptors && s.descriptors.length > 0) {
+                    const f32List = s.descriptors.map(d => new Float32Array(d));
+                    labeled.push(new faceapi.LabeledFaceDescriptors(String(s.id), f32List));
+                }
+            }
+            globalFaceMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.54) : null;
+            atualizarResumoBase(labeled.length);
         }
-        
-        isBuildingMatcher = false;
-        if(msgModels) msgModels.classList.add('hidden');
-    }
 
-    // --- 3. FLUXO DE MOVIMENTAÇÃO DE TELAS ---
-    function iniciarReconhecimentoGlobal() {
-        if (!isModelsLoaded) return; // Só barra se os scripts principais da IA não baixaram
-
-        capturarGeo();
-        
-        if(stepClock) stepClock.classList.add('hidden');
-        stepFacial.classList.remove('hidden');
-        
-        abrirCamera();
-    }
-
-    function voltarRelogio() {
-        pararCamera();
-        stepFacial.classList.add('hidden');
-        stepCPF.classList.add('hidden');
-        if(stepClock) stepClock.classList.remove('hidden');
-
-        document.getElementById('inputFuncionarioId').value = "";
-        document.getElementById('cpfInput').value = "";
-        document.getElementById('alertaFoto').classList.add('hidden');
-    }
-
-    async function abrirCamera() {
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { width: 250, height: 250, facingMode: "user" } 
-            });
-            video.srcObject = stream;
-            document.getElementById('scannerLine').classList.remove('hidden');
-
-            // LIBERA O BOTÃO AMARELO (CPF) IMEDIATAMENTE. O USUÁRIO NÃO ESPERA NADA SE ESTIVER COM PRESSA.
-            document.getElementById('alertaDemora').classList.remove('hidden');
-
-        } catch (err) {
-            alert("Erro ao acessar a câmera. Redirecionando para o CPF.");
-            ativarFallbackRH();
+        function atualizarResumoBase(prontos) {
+            const pendentes = SERVIDORES_LISTA.filter(s => s.precisa_extrair).length;
+            if (pendentes > 0) {
+                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas • Otimizando ${pendentes} foto(s) antiga(s) em 2º plano...`;
+            } else {
+                infoBaseMsg.textContent = `⚡ ${prontos} biometria(s) prontas para reconhecimento instantâneo`;
+            }
         }
-    }
 
-    function pararCamera() {
-        if (stream) { stream.getTracks().forEach(t => t.stop()); }
-        clearInterval(detectionInterval);
-        clearTimeout(timeoutDemora);
-        const oldCanvas = document.querySelector('canvas.face-api-canvas');
-        if (oldCanvas) oldCanvas.remove();
-    }
-
-    // --- 4. EXECUÇÃO DA BIOMETRIA EM TEMPO REAL ---
-    video.addEventListener('play', () => {
-        const canvas = faceapi.createCanvasFromMedia(video);
-        canvas.classList.add('face-api-canvas');
-        document.getElementById('videoContainer').append(canvas);
-        const displaySize = { width: 250, height: 250 };
-        faceapi.matchDimensions(canvas, displaySize);
-
-        detectionInterval = setInterval(async () => {
-            if (stepFacial.classList.contains('hidden')) return;
-
-            // Se o álbum de fotos ainda está sendo montado no fundo, avisa o usuário:
-            if (isBuildingMatcher) {
-                document.getElementById('statusMsg').innerText = `Carregando rostos do banco: ${processados} de ${totalServidores}...`;
-                document.getElementById('statusMsg').className = "text-sm font-bold text-amber-600 bg-amber-50 py-2 rounded-lg animate-pulse";
-                return; // Pula a detecção e tenta de novo daqui 0.4s
+        async function carregarMotorBiometrico() {
+            const origens = ['/static/models', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'];
+            for (const uri of origens) {
+                try {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(uri),
+                        faceapi.nets.faceLandmark68TinyNet.loadFromUri(uri),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(uri)
+                    ]);
+                    isModelsLoaded = true;
+                    break;
+                } catch (e) {
+                    console.warn("Tentando próxima origem de modelos...", uri, e);
+                }
             }
 
-            if (!globalFaceMatcher) {
-                document.getElementById('statusMsg').innerText = "Nenhuma biometria cadastrada nesta unidade.";
-                document.getElementById('statusMsg').className = "text-sm font-bold text-red-600 bg-red-50 py-2 rounded-lg";
+            if (!isModelsLoaded) {
+                msgModels.textContent = "Motor facial indisponível. Use o botão de CPF abaixo.";
+                msgModels.className = "text-xs font-bold text-amber-600";
                 return;
             }
 
-            document.getElementById('statusMsg').innerText = "Câmera ativa. Procurando rosto...";
-            document.getElementById('statusMsg').className = "text-sm font-bold text-blue-600 bg-blue-50 py-2 rounded-lg animate-pulse";
+            // Monta o matcher INSTANTANEAMENTE com os vetores pré-calculados do banco!
+            reconstruirFaceMatcher();
 
-            const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+            btnIniciar.disabled = false;
+            btnIniciar.classList.remove('opacity-50', 'cursor-not-allowed');
+            msgModels.classList.add('hidden');
 
-            if (detection && globalFaceMatcher) {
-                const resizedDetections = faceapi.resizeResults(detection, displaySize);
-                canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-                faceapi.draw.drawDetections(canvas, resizedDetections);
+            // Auto-otimização transparente apenas para fotos legadas que ainda não tinham descritor
+            autoOtimizarFotosLegadas();
+        }
 
-                const bestMatch = globalFaceMatcher.findBestMatch(detection.descriptor);
+        async function autoOtimizarFotosLegadas() {
+            const pendentes = SERVIDORES_LISTA.filter(s => s.precisa_extrair);
+            if (!pendentes.length) return;
 
-                if (bestMatch.label !== 'unknown') {
-                    clearInterval(detectionInterval);
-                    clearTimeout(timeoutDemora);
-                    
-                    document.getElementById('scannerLine').classList.add('hidden');
-                    document.getElementById('statusMsg').innerText = "Rosto Confirmado! Registrando...";
-                    document.getElementById('statusMsg').className = "text-sm font-bold text-green-600 bg-green-50 py-2 rounded-lg";
+            for (const s of pendentes) {
+                if (!navigator.onLine) break;
+                try {
+                    const resp = await fetch(`/ponto/api/foto_legado/${s.id}`);
+                    if (!resp.ok) continue;
+                    const data = await resp.json();
+                    if (data.ja_possui_descritor && data.descriptors) {
+                        s.descriptors = data.descriptors;
+                        s.precisa_extrair = false;
+                        reconstruirFaceMatcher();
+                        continue;
+                    }
+                    if (!data.foto) continue;
+                    const img = new Image();
+                    img.src = data.foto.startsWith('data:image') ? data.foto : 'data:image/jpeg;base64,' + data.foto;
+                    await new Promise(res => { img.onload = res; img.onerror = res; });
+                    const det = await faceapi
+                        .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+                        .withFaceLandmarks(true)
+                        .withFaceDescriptor();
+                    if (det && det.descriptor) {
+                        const arr = Array.from(det.descriptor);
+                        s.descriptors = [arr];
+                        s.precisa_extrair = false;
+                        reconstruirFaceMatcher();
+                        // Salva em cache permanente no banco para nunca mais precisar processar!
+                        fetch('/ponto/api/cache_descritor', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: s.id, descriptor: arr })
+                        }).catch(() => {});
+                    } else {
+                        s.precisa_extrair = false;
+                        atualizarResumoBase(globalFaceMatcher ? globalFaceMatcher.labeledDescriptors.length : 0);
+                    }
+                } catch (e) {
+                    console.warn("Erro auto-otimização:", s.id, e);
+                }
+                await new Promise(r => setTimeout(r, 40));
+            }
+        }
 
-                    document.getElementById('inputFuncionarioId').value = bestMatch.label;
-                    salvarFotoAuditoria();
-                    
-                    setTimeout(() => {
-                        document.getElementById('pontoForm').submit();
-                    }, 400);
+        // ==================== 5. ATALHO 1:1 (CELULAR PESSOAL) ====================
+        function carregarAtalhoPessoal() {
+            try {
+                const salvo = JSON.parse(localStorage.getItem('ponto_servidor_dispositivo') || 'null');
+                if (salvo && salvo.id && SERVIDORES_MAP[salvo.id]) {
+                    document.getElementById('nomeAtalhoPessoal').textContent = SERVIDORES_MAP[salvo.id].nome;
+                    document.getElementById('boxAtalhoPessoal').classList.remove('hidden');
+                }
+            } catch (e) {}
+        }
+
+        function limparServidorSalvo() {
+            localStorage.removeItem('ponto_servidor_dispositivo');
+            document.getElementById('boxAtalhoPessoal').classList.add('hidden');
+        }
+
+        function iniciarReconhecimento1a1Salvo() {
+            try {
+                const salvo = JSON.parse(localStorage.getItem('ponto_servidor_dispositivo') || 'null');
+                if (salvo && salvo.id && SERVIDORES_MAP[salvo.id]) {
+                    iniciarReconhecimento1a1(SERVIDORES_MAP[salvo.id]);
+                }
+            } catch (e) {}
+        }
+
+        function iniciarReconhecimento1a1(servidor) {
+            if (!isModelsLoaded || !servidor.descriptors || !servidor.descriptors.length) {
+                // Sem descritor cadastrado -> vai direto para confirmação rápida com foto
+                servidorEscolhidoManualId = servidor.id;
+                abrirIdentificacaoRapida(servidor);
+                return;
+            }
+            alvo1a1Servidor = servidor;
+            const f32List = servidor.descriptors.map(d => new Float32Array(d));
+            alvo1a1Matcher = new faceapi.FaceMatcher([new faceapi.LabeledFaceDescriptors(String(servidor.id), f32List)], 0.56);
+            document.getElementById('tituloReconhecimento').textContent = `Confirmando: ${servidor.nome.split(' ')[0]}`;
+            iniciarFluxoCamera();
+        }
+
+        // ==================== 6. FLUXO DE TELAS & CÂMERA ====================
+        function esconderTodasTelas() {
+            stepClock.classList.add('hidden');
+            stepFacial.classList.add('hidden');
+            stepCPF.classList.add('hidden');
+            stepSucesso.classList.add('hidden');
+        }
+
+        function iniciarReconhecimentoGlobal() {
+            if (!isModelsLoaded) return;
+            alvo1a1Matcher = null;
+            alvo1a1Servidor = null;
+            document.getElementById('tituloReconhecimento').textContent = 'Identificação Biométrica';
+            iniciarFluxoCamera();
+        }
+
+        async function iniciarFluxoCamera() {
+            enviandoPonto = false;
+            fotoAuditoriaAtual = "";
+            servidorEscolhidoManualId = "";
+            esconderTodasTelas();
+            stepFacial.classList.remove('hidden');
+
+            // Dispara Trava de Horário Oficial em paralelo com a câmera!
+            solicitarTicketHorario();
+
+            const btnFallback = document.getElementById('btnBateEVai');
+            btnFallback.classList.remove('animate-bounce', 'ring-4', 'ring-amber-300');
+            document.getElementById('textoBtnFallback').textContent = 'BATER RÁPIDO POR CPF + FOTO';
+            document.getElementById('guiaOval').className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-200';
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 360 }, height: { ideal: 360 }, facingMode: "user" },
+                    audio: false
+                });
+                video.srcObject = stream;
+                await video.play();
+                document.getElementById('scannerLine').classList.remove('hidden');
+
+                // Se em 4 segundos não confirmar, destaca o modo "Bate e Vai" para nunca travar a fila
+                clearTimeout(timerContingencia);
+                timerContingencia = setTimeout(() => {
+                    if (deteccaoAtiva && !enviandoPonto) {
+                        btnFallback.classList.add('animate-bounce', 'ring-4', 'ring-amber-300');
+                        document.getElementById('textoBtnFallback').textContent = 'DEMORANDO? GARANTA SEU PONTO AGORA (4 DÍGITOS + FOTO)';
+                    }
+                }, 4000);
+
+                iniciarLoopDeteccaoSequencial();
+            } catch (err) {
+                mostrarToast("Câmera indisponível. Abrindo confirmação rápida por CPF.", "warn");
+                ativarFallbackRH();
+            }
+        }
+
+        function pararCamera() {
+            deteccaoAtiva = false;
+            clearTimeout(timerContingencia);
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+            const oldCanvas = document.querySelector('canvas.face-api-canvas');
+            if (oldCanvas) oldCanvas.remove();
+        }
+
+        function voltarRelogio() {
+            pararCamera();
+            clearInterval(timerRetornoSucesso);
+            enviandoPonto = false;
+            esconderTodasTelas();
+            stepClock.classList.remove('hidden');
+            document.getElementById('cpfInput').value = '';
+            document.getElementById('listaCandidatos').classList.add('hidden');
+            document.getElementById('alertaFoto').classList.add('hidden');
+        }
+
+        // ==================== 7. LOOP SEQUENCIAL ULTRA-RÁPIDO (ZERO TRAVAMENTO) ====================
+        async function iniciarLoopDeteccaoSequencial() {
+            deteccaoAtiva = true;
+            const statusEl = document.getElementById('statusMsg');
+            const guiaOval = document.getElementById('guiaOval');
+            const detectorOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+
+            let oldCanvas = document.querySelector('canvas.face-api-canvas');
+            if (oldCanvas) oldCanvas.remove();
+            const canvas = faceapi.createCanvasFromMedia(video);
+            canvas.classList.add('face-api-canvas');
+            document.getElementById('videoContainer').append(canvas);
+
+            const executarFrame = async () => {
+                if (!deteccaoAtiva || enviandoPonto || stepFacial.classList.contains('hidden')) return;
+
+                const matcherAtivo = alvo1a1Matcher || globalFaceMatcher;
+                if (!matcherAtivo) {
+                    statusEl.textContent = "Nenhuma biometria otimizada nesta unidade. Use o CPF abaixo.";
+                    statusEl.className = "text-xs font-bold text-amber-700 bg-amber-50 py-2.5 px-3 rounded-xl";
+                    setTimeout(executarFrame, 400);
                     return;
                 }
+
+                try {
+                    const det = await faceapi
+                        .detectSingleFace(video, detectorOpts)
+                        .withFaceLandmarks(true)
+                        .withFaceDescriptor();
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    if (det) {
+                        guiaOval.className = 'w-52 h-64 rounded-full border-4 border-emerald-400 transition-colors duration-150';
+                        const best = matcherAtivo.findBestMatch(det.descriptor);
+
+                        if (best.label !== 'unknown') {
+                            deteccaoAtiva = false;
+                            clearTimeout(timerContingencia);
+                            document.getElementById('scannerLine').classList.add('hidden');
+                            const srv = SERVIDORES_MAP[best.label];
+                            statusEl.textContent = `✓ ${srv ? srv.nome : 'Rosto confirmado'}! Registrando...`;
+                            statusEl.className = "text-xs font-black text-emerald-700 bg-emerald-50 py-2.5 px-3 rounded-xl";
+
+                            capturarFotoAuditoria();
+                            pararCamera();
+                            await enviarPontoSPA({
+                                funcionario_id: best.label,
+                                origem_validacao: alvo1a1Matcher ? 'FACIAL_1_1' : 'FACIAL_CONFIRMADA',
+                                confianca_facial: best.distance
+                            });
+                            return;
+                        } else {
+                            statusEl.textContent = "Rosto detectado — olhe firme para a câmera em local iluminado...";
+                            statusEl.className = "text-xs font-bold text-blue-700 bg-blue-50 py-2.5 px-3 rounded-xl";
+                        }
+                    } else {
+                        guiaOval.className = 'w-52 h-64 rounded-full border-2 border-dashed border-white/60 transition-colors duration-150';
+                        statusEl.textContent = "Posicione o rosto dentro do círculo...";
+                        statusEl.className = "text-xs font-bold text-blue-600 bg-blue-50 py-2.5 px-3 rounded-xl";
+                    }
+                } catch (e) {
+                    console.warn("Erro frame:", e);
+                }
+
+                // Agenda o próximo frame SOMENTE após terminar o atual (impede empilhamento!)
+                if (deteccaoAtiva && !enviandoPonto) {
+                    setTimeout(executarFrame, 120);
+                }
+            };
+
+            executarFrame();
+        }
+
+        function capturarFotoAuditoria() {
+            try {
+                if (!video || !video.videoWidth) return;
+                const c = document.createElement('canvas');
+                c.width = 280;
+                c.height = 280;
+                const ctx = c.getContext('2d');
+                const vw = video.videoWidth, vh = video.videoHeight;
+                const lado = Math.min(vw, vh);
+                ctx.translate(280, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(video, (vw - lado) / 2, (vh - lado) / 2, lado, lado, 0, 0, 280, 280);
+                fotoAuditoriaAtual = c.toDataURL('image/jpeg', 0.65);
+            } catch (e) {}
+        }
+
+        // ==================== 8. MODO BATE E VAI & IDENTIFICAÇÃO 4 DÍGITOS ====================
+        function ativarFallbackRH() {
+            capturarFotoAuditoria();
+            pararCamera();
+            esconderTodasTelas();
+            stepCPF.classList.remove('hidden');
+            document.getElementById('alertaFoto').classList.remove('hidden');
+            document.getElementById('cpfInput').focus();
+        }
+
+        function abrirIdentificacaoRapida(servidorPreSelecionado = null) {
+            pararCamera();
+            solicitarTicketHorario();
+            esconderTodasTelas();
+            stepCPF.classList.remove('hidden');
+            document.getElementById('alertaFoto').classList.add('hidden');
+            if (servidorPreSelecionado) {
+                servidorEscolhidoManualId = servidorPreSelecionado.id;
+                document.getElementById('cpfInput').value = servidorPreSelecionado.cpf_ult4 || '';
+                renderizarCandidatos([servidorPreSelecionado]);
+            } else {
+                document.getElementById('cpfInput').value = '';
+                document.getElementById('listaCandidatos').classList.add('hidden');
+                document.getElementById('cpfInput').focus();
             }
-        }, 400);
-    });
-
-    // --- 5. CASO O USUÁRIO CLIQUE NO BOTÃO AMARELO (FALLBACK) ---
-    function ativarFallbackRH() {
-        salvarFotoAuditoria(); 
-        pararCamera();
-
-        stepFacial.classList.add('hidden');
-        stepCPF.classList.remove('hidden');
-        document.getElementById('alertaFoto').classList.remove('hidden');
-    }
-
-    function salvarFotoAuditoria() {
-        try {
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = 250;
-            tempCanvas.height = 250;
-            const ctx = tempCanvas.getContext('2d');
-            ctx.translate(250, 0);
-            ctx.scale(-1, 1);
-            ctx.drawImage(video, 0, 0, 250, 250);
-            document.getElementById('foto_base64').value = tempCanvas.toDataURL('image/jpeg', 0.6);
-        } catch (e) {
-            console.log("Câmera indisponível para foto de auditoria.");
         }
-    }
 
-    // --- 6. AJUSTES AUXILIARES E GEOLOCALIZAÇÃO ---
-    function capturarGeo() {
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(pos => {
-                document.getElementById('lat').value = pos.coords.latitude;
-                document.getElementById('lng').value = pos.coords.longitude;
-            }, err => {
-                console.error("Erro GPS:", err);
-            }, { enableHighAccuracy: true });
+        document.getElementById('cpfInput').addEventListener('input', function (e) {
+            const digitos = e.target.value.replace(/\D/g, '').slice(0, 11);
+            servidorEscolhidoManualId = "";
+            if (digitos.length >= 4) {
+                const encontrados = SERVIDORES_LISTA.filter(s =>
+                    s.cpf_ult4 && (
+                        (digitos.length === 4 && s.cpf_ult4 === digitos) ||
+                        (digitos.length > 4 && s.cpf_ult4 === digitos.slice(-4))
+                    )
+                );
+                renderizarCandidatos(encontrados.slice(0, 6));
+            } else {
+                document.getElementById('listaCandidatos').classList.add('hidden');
+            }
+        });
+
+        function renderizarCandidatos(lista) {
+            const box = document.getElementById('listaCandidatos');
+            if (!lista.length) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.innerHTML = '';
+            lista.forEach(s => {
+                const row = document.createElement('div');
+                row.className = "p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2";
+                const temFacial = s.descriptors && s.descriptors.length > 0;
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <p class="text-xs font-black text-slate-900 truncate uppercase">${s.nome}</p>
+                        <p class="text-[10px] text-slate-400 font-mono">CPF final •••${s.cpf_ult4}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${temFacial && !fotoAuditoriaAtual ? `<button type="button" class="btn-1a1 px-2.5 py-2 rounded-xl bg-blue-600 text-white text-[10px] font-black">FACIAL 1:1</button>` : ''}
+                        <button type="button" class="btn-selecionar px-2.5 py-2 rounded-xl bg-slate-900 text-white text-[10px] font-black">CONFIRMAR</button>
+                    </div>
+                `;
+                const btn1a1 = row.querySelector('.btn-1a1');
+                if (btn1a1) {
+                    btn1a1.onclick = () => {
+                        salvarLembrancaSeMarcado(s);
+                        iniciarReconhecimento1a1(s);
+                    };
+                }
+                row.querySelector('.btn-selecionar').onclick = () => {
+                    salvarLembrancaSeMarcado(s);
+                    servidorEscolhidoManualId = s.id;
+                    confirmarPontoManual();
+                };
+                box.appendChild(row);
+            });
+            box.classList.remove('hidden');
         }
-    }
 
-    document.addEventListener("DOMContentLoaded", () => {
-        capturarGeo();
-    });
-
-    function validarEnvio() {
-        capturarGeo(); 
-        const idFunc = document.getElementById('inputFuncionarioId').value;
-        const cpfDigitado = document.getElementById('cpfInput').value.replace(/\D/g, '');
-
-        if (!idFunc && cpfDigitado.length < 11) {
-            alert("Nenhum servidor identificado. Digite o CPF corretamente.");
-            return false;
+        function salvarLembrancaSeMarcado(servidor) {
+            if (document.getElementById('chkLembrarDispositivo').checked && servidor) {
+                localStorage.setItem('ponto_servidor_dispositivo', JSON.stringify({ id: servidor.id, nome: servidor.nome }));
+                carregarAtalhoPessoal();
+            }
         }
-        return true;
-    }
 
-    document.getElementById('cpfInput').addEventListener('input', function (e) {
-        let v = e.target.value.replace(/\D/g, '');
-        v = v.replace(/(\d{3})(\d)/, '$1.$2');
-        v = v.replace(/(\d{3})(\d)/, '$1.$2');
-        v = v.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-        e.target.value = v;
-    });
-</script>
+        async function confirmarPontoManual() {
+            const digitos = document.getElementById('cpfInput').value.replace(/\D/g, '');
+            if (!servidorEscolhidoManualId && digitos.length < 4) {
+                mostrarToast("Informe os 4 últimos dígitos do CPF ou o CPF completo.", "warn");
+                return;
+            }
+            if (servidorEscolhidoManualId && SERVIDORES_MAP[servidorEscolhidoManualId]) {
+                salvarLembrancaSeMarcado(SERVIDORES_MAP[servidorEscolhidoManualId]);
+            }
+            const payload = {
+                origem_validacao: 'CONTINGENCIA_PENDENTE'
+            };
+            if (servidorEscolhidoManualId) {
+                payload.funcionario_id = servidorEscolhidoManualId;
+            } else if (digitos.length === 11) {
+                payload.cpf = digitos;
+            } else {
+                payload.ultimos4 = digitos.slice(-4);
+            }
+            await enviarPontoSPA(payload);
+        }
+
+        // ==================== 9. ENVIO VIA FETCH (SPA) + FILA OFFLINE ====================
+        async function enviarPontoSPA(dadosExtras) {
+            if (enviandoPonto) return;
+            enviandoPonto = true;
+
+            const btnManual = document.getElementById('btnProsseguirCPF');
+            if (btnManual) {
+                btnManual.disabled = true;
+                btnManual.innerHTML = '<i class="ph ph-spinner animate-spin text-xl"></i> REGISTRANDO...';
+            }
+
+            const payload = Object.assign({
+                lat: geoAtual.lat,
+                lng: geoAtual.lng,
+                acc: geoAtual.acc,
+                foto_base64: fotoAuditoriaAtual || "",
+                local_id: LOCAL_ID,
+                ticket_horario: ticketHorarioAtual
+            }, dadosExtras);
+
+            try {
+                if (!navigator.onLine) {
+                    throw new Error("OFFLINE");
+                }
+
+                const resp = await fetch('/ponto/registrar_facial', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'fetch',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json();
+
+                if (data.ok) {
+                    exibirTelaSucesso(data);
+                } else {
+                    enviandoPonto = false;
+                    if (data.candidatos && data.candidatos.length) {
+                        const mapped = data.candidatos.map(c => SERVIDORES_MAP[c.id] || { id: c.id, nome: c.nome, cpf_ult4: '', descriptors: [] });
+                        renderizarCandidatos(mapped);
+                    }
+                    mostrarToast(data.mensagem || "Não foi possível registrar o ponto.", "error");
+                    if (stepCPF.classList.contains('hidden')) {
+                        voltarRelogio();
+                    }
+                }
+            } catch (err) {
+                // Sem internet ou servidor inacessível -> salva na fila offline segura!
+                enfileirarPontoOffline(payload);
+            } finally {
+                if (btnManual) {
+                    btnManual.disabled = false;
+                    btnManual.innerHTML = '<span>GARANTIR PONTO AGORA</span><i class="ph ph-check-circle text-xl"></i>';
+                }
+            }
+        }
+
+        function exibirTelaSucesso(data) {
+            esconderTodasTelas();
+            stepSucesso.classList.remove('hidden');
+
+            const tipo = (data.tipo || 'entrada').toUpperCase();
+            const badge = document.getElementById('badgeTipoSucesso');
+            badge.textContent = tipo;
+            badge.className = tipo === 'ENTRADA'
+                ? 'inline-block px-3 py-1 rounded-full text-xs font-black uppercase bg-emerald-100 text-emerald-800 mb-2'
+                : 'inline-block px-3 py-1 rounded-full text-xs font-black uppercase bg-slate-200 text-slate-800 mb-2';
+
+            document.getElementById('tituloSucesso').textContent = data.offline ? 'Ponto Salvo Offline!' : 'Ponto Batido!';
+            document.getElementById('nomeServidorSucesso').textContent = data.servidor_nome || '';
+            document.getElementById('msgSucesso').textContent = data.mensagem || '';
+            document.getElementById('horaSucesso').textContent = data.hora_completa || data.hora_registro || agoraSincronizado().toLocaleTimeString('pt-BR');
+
+            const nota = document.getElementById('notaHorarioProtegido');
+            if (data.atraso_protegido_seg && data.atraso_protegido_seg >= 3) {
+                nota.textContent = `🔒 Horário preservado pelo início da tentativa (-${data.atraso_protegido_seg}s protegidos)`;
+                nota.classList.remove('hidden');
+            } else {
+                nota.classList.add('hidden');
+            }
+
+            let seg = 4;
+            document.getElementById('contadorFechamento').textContent = seg;
+            clearInterval(timerRetornoSucesso);
+            timerRetornoSucesso = setInterval(() => {
+                seg--;
+                document.getElementById('contadorFechamento').textContent = seg;
+                if (seg <= 0) {
+                    reiniciarParaProximo();
+                }
+            }, 1000);
+        }
+
+        function reiniciarParaProximo() {
+            clearInterval(timerRetornoSucesso);
+            enviandoPonto = false;
+            voltarRelogio();
+        }
+
+        // ==================== 10. MODO OFFLINE COM FILA SEGURA ====================
+        const OFFLINE_KEY = 'ponto_offline_queue_v1';
+
+        function lerFilaOffline() {
+            try { return JSON.parse(localStorage.getItem(OFFLINE_KEY) || '[]'); } catch (e) { return []; }
+        }
+
+        function salvarFilaOffline(lista) {
+            localStorage.setItem(OFFLINE_KEY, JSON.stringify(lista));
+            atualizarBadgeOffline();
+        }
+
+        function atualizarBadgeOffline() {
+            const fila = lerFilaOffline();
+            const btn = document.getElementById('btnSyncOffline');
+            const qtd = document.getElementById('qtdOffline');
+            if (qtd) qtd.textContent = fila.length;
+            if (btn) btn.classList.toggle('hidden', fila.length === 0);
+        }
+
+        function enfileirarPontoOffline(payload) {
+            const agora = agoraSincronizado();
+            const pad = (n) => String(n).padStart(2, '0');
+            const isoLocal = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}T${pad(agora.getHours())}:${pad(agora.getMinutes())}:${pad(agora.getSeconds())}`;
+            const item = Object.assign({}, payload, {
+                origem_validacao: 'OFFLINE_PENDENTE',
+                offline_timestamp: isoLocal
+            });
+            const fila = lerFilaOffline();
+            fila.push(item);
+            salvarFilaOffline(fila);
+
+            const srv = payload.funcionario_id ? SERVIDORES_MAP[payload.funcionario_id] : null;
+            exibirTelaSucesso({
+                ok: true,
+                offline: true,
+                tipo: 'REGISTRO OFFLINE',
+                servidor_nome: srv ? srv.nome : (payload.cpf || `Final ${payload.ultimos4 || ''}`),
+                hora_completa: agora.toLocaleTimeString('pt-BR'),
+                mensagem: 'Sem internet no momento. Seu horário e foto foram salvos e serão enviados automaticamente quando a conexão voltar.'
+            });
+        }
+
+        async function sincronizarFilaOffline(avisoManual = false) {
+            if (!navigator.onLine) {
+                if (avisoManual) mostrarToast("Sem conexão com a internet no momento.", "warn");
+                return;
+            }
+            const fila = lerFilaOffline();
+            if (!fila.length) return;
+
+            const restantes = [];
+            let enviados = 0;
+            for (const item of fila) {
+                try {
+                    const resp = await fetch('/ponto/registrar_facial', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+                        body: JSON.stringify(item)
+                    });
+                    if (resp.ok) {
+                        enviados++;
+                    } else {
+                        restantes.push(item);
+                    }
+                } catch (e) {
+                    restantes.push(item);
+                }
+            }
+            salvarFilaOffline(restantes);
+            if (enviados > 0) {
+                mostrarToast(`${enviados} ponto(s) offline sincronizado(s) com sucesso!`, 'success');
+            }
+        }
+
+        function atualizarIndicadorRede() {
+            const dot = document.getElementById('dotConexao');
+            if (navigator.onLine) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+                sincronizarFilaOffline(false);
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+            }
+        }
+
+        window.addEventListener('online', atualizarIndicadorRede);
+        window.addEventListener('offline', atualizarIndicadorRede);
+
+        // ==================== INICIALIZAÇÃO ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            atualizarIndicadorRede();
+            atualizarBadgeOffline();
+            carregarAtalhoPessoal();
+            iniciarGPSContinuo();
+            solicitarTicketHorario(); // Sincroniza relógio oficial logo ao abrir
+            carregarMotorBiometrico();
+
+            // Oculta toasts de flash inicial (se houver)
+            setTimeout(() => {
+                document.querySelectorAll('.toast-msg').forEach(t => {
+                    t.style.opacity = '0';
+                    setTimeout(() => t.remove(), 500);
+                });
+            }, 4500);
+        });
+    </script>
 </body>
 </html>

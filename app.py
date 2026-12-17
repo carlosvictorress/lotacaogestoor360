@@ -93,6 +93,9 @@ def security_before_request():
 @app.after_request
 def security_after_request(response):
     response = security.apply_security_headers(response)
+    # Cache agressivo para modelos de IA e face-api.js locais (evita re-download nas escolas)
+    if request.path.startswith("/static/models/") or request.path == "/static/js/face-api.js":
+        response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
     # Injeta meta csrf-token + script automático em páginas HTML sem quebrar templates legados
     try:
         ct = response.content_type or ""
@@ -494,6 +497,8 @@ class Funcionario(db.Model):
     local_trabalho_id = db.Column(db.Integer, db.ForeignKey("local_trabalho.id"))
     local_trabalho = db.relationship("LocalTrabalho", backref="funcionarios")
     foto_biometria = db.Column(db.Text, nullable=True)
+    face_descriptor = db.Column(db.Text, nullable=True)
+    face_descriptor_atualizado_em = db.Column(db.DateTime, nullable=True)
     foto_path = db.Column(db.String(255), nullable=True)
 
     lotacao = db.Column(db.String(100))
@@ -622,6 +627,11 @@ class RegistroPonto(db.Model):
     longitude = db.Column(db.Float, nullable=True)
     precisao = db.Column(db.Float, nullable=True)
     foto_path = db.Column(db.String(255), nullable=True)
+    origem_validacao = db.Column(db.String(40), default="FACIAL_CONFIRMADA", nullable=True)
+    status_validacao = db.Column(db.String(30), default="VALIDADO", nullable=True)
+    confianca_facial = db.Column(db.Float, nullable=True)
+    hora_inicio_tentativa = db.Column(db.DateTime, nullable=True)
+    hora_confirmacao = db.Column(db.DateTime, nullable=True)
 
 
 class RescisaoHistorico(db.Model):
@@ -2864,8 +2874,30 @@ def reconhecimento_facial():
     funcionarios = security.scope_query(
         Funcionario.query, Funcionario, current_user
     ).order_by(Funcionario.nome).all()
+    desc_counts = {}
+    fotos_ref = {}
+    pendentes_otimizacao = 0
+    total_otimizados = 0
+    total_com_foto = 0
+    for f in funcionarios:
+        qtd = len(_parse_face_descriptors(f.face_descriptor))
+        desc_counts[f.id] = qtd
+        foto = _obter_foto_referencia_servidor(f)
+        if foto:
+            fotos_ref[f.id] = foto
+            total_com_foto += 1
+        if qtd > 0:
+            total_otimizados += 1
+        elif foto:
+            pendentes_otimizacao += 1
     return render_template(
-        "reconhecimento_facial.html", lista_funcionarios=funcionarios
+        "reconhecimento_facial.html",
+        lista_funcionarios=funcionarios,
+        desc_counts=desc_counts,
+        fotos_ref=fotos_ref,
+        total_com_foto=total_com_foto,
+        total_otimizados=total_otimizados,
+        pendentes_otimizacao=pendentes_otimizacao,
     )
 
 
@@ -3827,6 +3859,8 @@ def atualizar_schema():
                     ("jornada_trabalho", "VARCHAR(50)"),
                     ("crianca_assistida", "VARCHAR(150)"),
                     ("foto_biometria", "TEXT"),
+                    ("face_descriptor", "TEXT"),
+                    ("face_descriptor_atualizado_em", "TIMESTAMP"),
                     ("foto_path", "VARCHAR(255)"),
                     ("pai", "VARCHAR(150)"),
                     ("orgao_emissor_rg", "VARCHAR(20)"),
@@ -3858,6 +3892,13 @@ def atualizar_schema():
                     ("municipio_id", "INTEGER"),
                     ("telefone_confirmado_em", "TIMESTAMP"),
                     ("telefone_confirmado_por_id", "INTEGER"),
+                ],
+                "registro_ponto": [
+                    ("origem_validacao", "VARCHAR(40) DEFAULT 'FACIAL_CONFIRMADA'"),
+                    ("status_validacao", "VARCHAR(30) DEFAULT 'VALIDADO'"),
+                    ("confianca_facial", "FLOAT"),
+                    ("hora_inicio_tentativa", "TIMESTAMP"),
+                    ("hora_confirmacao", "TIMESTAMP"),
                 ],
                 "rescisao_historico": [
                     ("secretaria_id", "INTEGER"),
@@ -5536,77 +5577,333 @@ def gerar_rescisao_excluir(id):
 
 
 ########### PONTO ELETRONICO ####################
+def _agora_brasilia():
+    fuso_br = pytz.timezone("America/Sao_Paulo")
+    return datetime.now(fuso_br).replace(tzinfo=None)
+
+
+def _obter_foto_referencia_servidor(func_obj):
+    """Retorna a melhor foto de referência do servidor (foto_biometria ou fallback para foto_3x4_b64)."""
+    if not func_obj:
+        return None
+    for campo in ("foto_biometria", "foto_3x4_b64"):
+        raw = getattr(func_obj, campo, None)
+        if raw and isinstance(raw, str) and len(raw.strip()) > 100:
+            val = raw.strip()
+            if not val.startswith("data:image"):
+                val = "data:image/jpeg;base64," + val
+            return val
+    return None
+
+
+def _normalizar_um_descriptor(desc):
+    """Valida e compacta um vetor facial de 128 floats (face-api.js)."""
+    if not isinstance(desc, (list, tuple)) or len(desc) != 128:
+        return None
+    out = []
+    for v in desc:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(f):
+            return None
+        out.append(round(f, 6))
+    return out
+
+
+def _parse_face_descriptors(raw_text):
+    """Lê face_descriptor do banco suportando 1 vetor [128] ou lista [[128], ...]."""
+    if not raw_text:
+        return []
+    try:
+        data = json.loads(raw_text) if isinstance(raw_text, str) else raw_text
+    except Exception:
+        return []
+    if not isinstance(data, list) or not data:
+        return []
+    # Formato antigo/único: lista direta de 128 números
+    if isinstance(data[0], (int, float)):
+        unico = _normalizar_um_descriptor(data)
+        return [unico] if unico else []
+    # Formato multi-descritor: lista de listas (até 3)
+    res = []
+    for item in data:
+        norm = _normalizar_um_descriptor(item)
+        if norm:
+            res.append(norm)
+        if len(res) >= 3:
+            break
+    return res
+
+
+def _gerar_ticket_horario_ponto(local_id=None):
+    """Gera um ticket assinado (HMAC-SHA256) com o horário oficial de Brasília no início da tentativa."""
+    agora = _agora_brasilia()
+    payload = {
+        "h": agora.strftime("%Y-%m-%dT%H:%M:%S"),
+        "e": int(datetime.utcnow().timestamp()),
+        "l": str(local_id or ""),
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    chave = str(app.config.get("SECRET_KEY", "chave_secreta_local")).encode("utf-8")
+    sig = hmac.new(chave, b64.encode("ascii"), digestmod="sha256").hexdigest()[:32]
+    return f"{b64}.{sig}", agora
+
+
+def _validar_ticket_horario_ponto(ticket, max_idade_seg=120):
+    """Valida ticket de horário oficial. Retorna datetime de Brasília se válido dentro da janela."""
+    if not ticket or not isinstance(ticket, str) or "." not in ticket:
+        return None
+    try:
+        b64, sig = ticket.split(".", 1)
+        chave = str(app.config.get("SECRET_KEY", "chave_secreta_local")).encode("utf-8")
+        esperado = hmac.new(chave, b64.encode("ascii"), digestmod="sha256").hexdigest()[:32]
+        if not hmac.compare_digest(sig, esperado):
+            return None
+        pad = "=" * ((4 - len(b64) % 4) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(b64 + pad).decode("utf-8"))
+        epoch_ticket = int(payload.get("e", 0))
+        epoch_agora = int(datetime.utcnow().timestamp())
+        idade = epoch_agora - epoch_ticket
+        if idade < -5 or idade > max_idade_seg:
+            return None
+        return datetime.strptime(payload["h"], "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        return None
+
+
+@app.route("/ponto/ticket_horario", methods=["GET", "POST"])
+def ponto_ticket_horario():
+    """Emite carimbo de horário oficial no início da tentativa para não prejudicar o servidor."""
+    local_id = request.args.get("local_id")
+    if not local_id and request.is_json:
+        local_id = (request.get_json(silent=True) or {}).get("local_id")
+    ticket, agora = _gerar_ticket_horario_ponto(local_id=local_id)
+    return jsonify({
+        "ok": True,
+        "ticket": ticket,
+        "hora_iso": agora.strftime("%Y-%m-%dT%H:%M:%S"),
+        "hora_exibicao": agora.strftime("%H:%M:%S"),
+        "hora_curta": agora.strftime("%H:%M"),
+        "server_epoch_ms": int(datetime.utcnow().timestamp() * 1000),
+        "validade_segundos": 120,
+    })
+
+
+@app.route("/ponto/api/foto_legado/<int:func_id>", methods=["GET"])
+def ponto_api_foto_legado(func_id):
+    """Retorna foto de referência (biometria ou 3x4) apenas para servidores que ainda não têm face_descriptor."""
+    func_obj = db.session.get(Funcionario, func_id)
+    foto_ref = _obter_foto_referencia_servidor(func_obj)
+    if not func_obj or not foto_ref:
+        return jsonify({"ok": False, "erro": "Foto não encontrada"}), 404
+    if _parse_face_descriptors(func_obj.face_descriptor):
+        return jsonify({"ok": True, "ja_possui_descritor": True, "descriptors": _parse_face_descriptors(func_obj.face_descriptor)})
+    return jsonify({"ok": True, "id": func_obj.id, "foto": foto_ref})
+
+
+@app.route("/ponto/api/cache_descritor", methods=["POST"])
+def ponto_api_cache_descritor():
+    """Auto-migração segura: grava o face_descriptor somente se o servidor tiver foto e ainda não tiver descritor."""
+    dados = request.get_json(silent=True) or {}
+    func_id = dados.get("id")
+    desc = _normalizar_um_descriptor(dados.get("descriptor"))
+    if not func_id or not desc:
+        return jsonify({"ok": False, "erro": "Dados inválidos"}), 400
+    try:
+        func_obj = db.session.get(Funcionario, int(func_id))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "erro": "ID inválido"}), 400
+    if not func_obj or not _obter_foto_referencia_servidor(func_obj):
+        return jsonify({"ok": False, "erro": "Servidor sem foto cadastrada"}), 404
+    if _parse_face_descriptors(func_obj.face_descriptor):
+        return jsonify({"ok": True, "status": "ja_existente"})
+    func_obj.face_descriptor = json.dumps([desc], separators=(",", ":"))
+    func_obj.face_descriptor_atualizado_em = _agora_brasilia()
+    db.session.commit()
+    return jsonify({"ok": True, "status": "salvo"})
+
+
+@app.route("/ponto/api/buscar_candidatos", methods=["GET"])
+def ponto_api_buscar_candidatos():
+    """Busca rápida 1:1 por CPF completo ou 4 últimos dígitos (para celular próprio ou totem)."""
+    termo = "".join(filter(str.isdigit, request.args.get("termo", "")))
+    local_id = request.args.get("local_id")
+    if len(termo) < 4:
+        return jsonify({"ok": True, "candidatos": []})
+
+    query = Funcionario.query.filter((Funcionario.ativo == True) | (Funcionario.ativo.is_(None)))
+    if local_id:
+        try:
+            lid = int(local_id)
+            prof_ids = [
+                r[0]
+                for r in db.session.query(ProfessorLotacaoPedagogica.funcionario_id)
+                .filter_by(local_trabalho_id=lid, ativo=True)
+                .distinct()
+                .all()
+            ]
+            query = query.filter((Funcionario.local_trabalho_id == lid) | (Funcionario.id.in_(prof_ids)))
+        except (TypeError, ValueError):
+            pass
+
+    candidatos = []
+    for s in query.order_by(Funcionario.nome).all():
+        cpf_dig = "".join(filter(str.isdigit, s.cpf or ""))
+        if not cpf_dig:
+            continue
+        match = (len(termo) == 11 and cpf_dig == termo) or (len(termo) <= 6 and cpf_dig.endswith(termo))
+        if match:
+            descs = _parse_face_descriptors(s.face_descriptor)
+            candidatos.append({
+                "id": str(s.id),
+                "nome": s.nome,
+                "cpf_ult4": cpf_dig[-4:],
+                "descriptors": descs,
+                "precisa_extrair": bool(not descs and _obter_foto_referencia_servidor(s)),
+            })
+        if len(candidatos) >= 8:
+            break
+    return jsonify({"ok": True, "candidatos": candidatos})
+
+
 @app.route("/ponto/registrar_facial", methods=["POST"])
 def registrar_ponto_facial():
-    cpf_informado = request.form.get("cpf")
-    lat = request.form.get("lat")
-    lng = request.form.get("lng")
-    foto_base64 = request.form.get("foto_base64")
-    
-    # PEGA O LOCAL ONDE O PONTO ESTÁ SENDO BATIDO (vindo do formulário/QR Code)
-    # Usaremos esse ID apenas para o redirecionamento de tela
-    local_batida_id = request.form.get("local_id")
+    quer_json = (
+        request.is_json
+        or request.headers.get("X-Requested-With") == "fetch"
+        or "application/json" in (request.headers.get("Accept") or "")
+    )
+    dados = request.get_json(silent=True) if request.is_json else request.form
 
-    # --- AJUSTE DE HORÁRIO BRASÍLIA ---
-    fuso_br = pytz.timezone('America/Sao_Paulo')
-    agora_br = datetime.now(fuso_br).replace(tzinfo=None)
+    def responder(ok, msg, status_http=200, extra=None):
+        if quer_json:
+            payload = {"ok": ok, "mensagem": msg}
+            if extra:
+                payload.update(extra)
+            return jsonify(payload), status_http
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("ponto_portal", local_id=local_batida_id))
+
+    cpf_informado = (dados.get("cpf") or "").strip()
+    ultimos4_informado = "".join(filter(str.isdigit, str(dados.get("ultimos4") or "")))
+    lat = dados.get("lat")
+    lng = dados.get("lng")
+    acc = dados.get("acc")
+    foto_base64 = dados.get("foto_base64")
+    local_batida_id = dados.get("local_id")
+    ticket_horario = dados.get("ticket_horario")
+    origem_req = (dados.get("origem_validacao") or "").strip().upper()
+    confianca_raw = dados.get("confianca_facial")
+    offline_ts_raw = (dados.get("offline_timestamp") or "").strip()
+
+    agora_br = _agora_brasilia()
 
     # 1. Identificação do Funcionário
-    if cpf_informado:
+    funcionario = None
+    id_facial = dados.get("funcionario_id")
+
+    if id_facial and str(id_facial) not in ("", "None", "null", "undefined"):
+        try:
+            funcionario = db.session.get(Funcionario, int(id_facial))
+        except (ValueError, TypeError):
+            return responder(False, "Identificação inválida recebida pelo sistema.", 400)
+    elif cpf_informado:
         cpf_limpo = "".join(filter(str.isdigit, cpf_informado))
         funcionario = Funcionario.query.filter(
-            (Funcionario.cpf == cpf_informado) | (Funcionario.cpf == cpf_limpo)
+            (Funcionario.cpf == cpf_informado)
+            | (Funcionario.cpf == cpf_limpo)
+            | (Funcionario.cpf_limpo == cpf_limpo)
         ).first()
+    elif len(ultimos4_informado) == 4:
+        q = Funcionario.query.filter((Funcionario.ativo == True) | (Funcionario.ativo.is_(None)))
+        if local_batida_id:
+            try:
+                lid = int(local_batida_id)
+                prof_ids = [
+                    r[0]
+                    for r in db.session.query(ProfessorLotacaoPedagogica.funcionario_id)
+                    .filter_by(local_trabalho_id=lid, ativo=True)
+                    .distinct()
+                    .all()
+                ]
+                q = q.filter((Funcionario.local_trabalho_id == lid) | (Funcionario.id.in_(prof_ids)))
+            except (ValueError, TypeError):
+                pass
+        matches = [
+            f for f in q.all()
+            if "".join(filter(str.isdigit, f.cpf or "")).endswith(ultimos4_informado)
+        ]
+        if len(matches) == 1:
+            funcionario = matches[0]
+        elif len(matches) > 1:
+            return responder(
+                False,
+                "Mais de um servidor possui esses 4 dígitos finais. Informe o CPF completo ou selecione seu nome.",
+                409,
+                {"candidatos": [{"id": str(m.id), "nome": m.nome} for m in matches[:6]]},
+            )
     else:
-        id_facial = request.form.get("funcionario_id")
-        if not id_facial or id_facial == "" or id_facial == "None":
-            flash("Erro: Nenhum servidor identificado. Aguarde o reconhecimento ou use o CPF.", "error")
-            return redirect(url_for("ponto_portal", local_id=local_batida_id))
-        
-        try:
-            id_valido = int(id_facial)
-            funcionario = db.session.get(Funcionario, id_valido)
-        except (ValueError, TypeError):
-            flash("Identificação inválida recebida pelo sistema.", "error")
-            return redirect(url_for("ponto_portal", local_id=local_batida_id))
+        return responder(False, "Nenhum servidor identificado. Aguarde o reconhecimento ou informe seu CPF.", 400)
 
     if not funcionario:
-        flash("Servidor não localizado. Verifique os dados ou procure o RH.", "error")
-        return redirect(url_for("ponto_portal", local_id=local_batida_id))
-
+        return responder(False, "Servidor não localizado. Verifique os dados ou procure o RH.", 404)
 
     # ==============================================================================
-    # LÓGICA CORRIGIDA: GEOFENCING BASEADO NA FICHA DO SERVIDOR (A FONTE DA VERDADE)
+    # GEOFENCING BASEADO NA FICHA DO SERVIDOR (A FONTE DA VERDADE)
     # ==============================================================================
     local_de_trabalho_correto = funcionario.local_trabalho
-    
     if not local_de_trabalho_correto:
-        flash("Acesso Negado: Você não possui um Local de Trabalho configurado na sua ficha.", "error")
-        return redirect(url_for("ponto_portal", local_id=local_batida_id))
+        return responder(False, "Acesso Negado: Você não possui um Local de Trabalho configurado na sua ficha.", 403)
 
-    # --- VALIDAÇÃO DE GEOFENCING (Fisicamente no local correto) ---
     if local_de_trabalho_correto.latitude and local_de_trabalho_correto.longitude:
-        # Evita que erros de digitação bizarros travem o funcionário
         if not (-90 <= local_de_trabalho_correto.latitude <= 90) or not (-180 <= local_de_trabalho_correto.longitude <= 180):
             print(f"AVISO: Coordenadas de '{local_de_trabalho_correto.nome}' inválidas no banco. Ponto liberado.")
         else:
             if not lat or not lng:
-                flash("GPS não detectado. Ative a localização para registrar o ponto.", "error")
-                return redirect(url_for("ponto_portal", local_id=local_batida_id))
-                
-            distancia = calcular_distancia(float(lat), float(lng), local_de_trabalho_correto.latitude, local_de_trabalho_correto.longitude)
+                return responder(False, "GPS não detectado. Ative a localização para registrar o ponto.", 400)
+
+            distancia = calcular_distancia(
+                float(lat), float(lng),
+                local_de_trabalho_correto.latitude, local_de_trabalho_correto.longitude
+            )
             raio = local_de_trabalho_correto.raio_permitido or 50
-            
+
             if distancia > raio:
-                flash(f"Acesso Negado: Você precisa estar dentro de '{local_de_trabalho_correto.nome}' para bater o ponto.", "error")
-                registrar_log("TENTATIVA_FORA_RAIO", f"{funcionario.nome} longe de {local_de_trabalho_correto.nome}")
-                return redirect(url_for("ponto_portal", local_id=local_batida_id))
+                registrar_log("TENTATIVA_FORA_RAIO", f"{funcionario.nome} longe de {local_de_trabalho_correto.nome} ({int(distancia)}m)")
+                return responder(
+                    False,
+                    f"Acesso Negado: Você precisa estar dentro de '{local_de_trabalho_correto.nome}' para bater o ponto (distância atual: {int(distancia)}m).",
+                    403,
+                )
+
     # ==============================================================================
+    # TRAVA DE HORÁRIO OFICIAL (NÃO PREJUDICA O SERVIDOR EM CASO DE DEMORA TÉCNICA)
+    # ==============================================================================
+    hora_inicio_validada = _validar_ticket_horario_ponto(ticket_horario, max_idade_seg=120)
+    data_hora_registro = agora_br
+    atraso_protegido_seg = 0
 
+    if origem_req == "OFFLINE_PENDENTE" and offline_ts_raw:
+        try:
+            dt_off = datetime.strptime(offline_ts_raw[:19], "%Y-%m-%dT%H:%M:%S")
+            diff_off = (agora_br - dt_off).total_seconds()
+            if -120 <= diff_off <= 86400:
+                data_hora_registro = dt_off
+                hora_inicio_validada = dt_off
+        except Exception:
+            pass
+    elif hora_inicio_validada:
+        diff_seg = (agora_br - hora_inicio_validada).total_seconds()
+        if 0 <= diff_seg <= 120:
+            data_hora_registro = hora_inicio_validada
+            atraso_protegido_seg = int(round(diff_seg))
 
-    # --- LÓGICA DE ALTERNÂNCIA E LIMITES ---
-    hoje_inicio = agora_br.replace(hour=0, minute=0, second=0, microsecond=0)
-    hoje_fim = agora_br.replace(hour=23, minute=59, second=59, microsecond=999999)
+    # --- LÓGICA DE ALTERNÂNCIA, ANTI-DUPLICIDADE E LIMITES ---
+    hoje_inicio = data_hora_registro.replace(hour=0, minute=0, second=0, microsecond=0)
+    hoje_fim = data_hora_registro.replace(hour=23, minute=59, second=59, microsecond=999999)
 
     registros_hoje = (
         RegistroPonto.query.filter(
@@ -5618,19 +5915,61 @@ def registrar_ponto_facial():
         .all()
     )
 
+    if registros_hoje:
+        seg_desde_ultimo = abs((data_hora_registro - registros_hoje[0].data_hora).total_seconds())
+        if seg_desde_ultimo < 60:
+            return responder(
+                True,
+                f"Seu ponto de {registros_hoje[0].tipo.upper()} já foi registrado há poucos segundos ({registros_hoje[0].data_hora.strftime('%H:%M:%S')}).",
+                200,
+                {
+                    "duplicado_evitado": True,
+                    "tipo": registros_hoje[0].tipo,
+                    "servidor_nome": funcionario.nome,
+                    "hora_registro": registros_hoje[0].data_hora.strftime("%H:%M"),
+                    "hora_completa": registros_hoje[0].data_hora.strftime("%H:%M:%S"),
+                    "origem_validacao": registros_hoje[0].origem_validacao or "FACIAL_CONFIRMADA",
+                    "status_validacao": registros_hoje[0].status_validacao or "VALIDADO",
+                    "atraso_protegido_seg": 0,
+                },
+            )
+
     if len(registros_hoje) >= 4:
-        flash("Limite diário atingido. Você já registrou 4 batidas de ponto hoje.", "error")
-        return redirect(url_for("ponto_portal", local_id=local_batida_id))
+        return responder(False, "Limite diário atingido. Você já registrou 4 batidas de ponto hoje.", 400)
 
     tipo_atual = "entrada" if not registros_hoje or registros_hoje[0].tipo == "saida" else "saida"
+
+    # Define origem e status de auditoria
+    origens_validas = {"FACIAL_CONFIRMADA", "FACIAL_1_1", "CONTINGENCIA_PENDENTE", "OFFLINE_PENDENTE"}
+    if origem_req in origens_validas:
+        origem_final = origem_req
+    elif cpf_informado or ultimos4_informado:
+        origem_final = "CONTINGENCIA_PENDENTE"
+    else:
+        origem_final = "FACIAL_CONFIRMADA"
+
+    status_final = "VALIDADO" if origem_final in ("FACIAL_CONFIRMADA", "FACIAL_1_1") else "PENDENTE_RH"
+
+    confianca_val = None
+    if confianca_raw not in (None, "", "None"):
+        try:
+            confianca_val = round(float(confianca_raw), 4)
+        except (TypeError, ValueError):
+            confianca_val = None
+
+    precisao_val = None
+    if acc not in (None, "", "None"):
+        try:
+            precisao_val = float(acc)
+        except (TypeError, ValueError):
+            precisao_val = None
 
     # --- SALVAMENTO DA FOTO ---
     foto_path_rel = None
     if foto_base64:
         try:
-            if "," in foto_base64:
-                foto_base64 = foto_base64.split(",", 1)[1]
-            foto_bytes = base64.b64decode(foto_base64)
+            foto_limpa = foto_base64.split(",", 1)[1] if "," in foto_base64 else foto_base64
+            foto_bytes = base64.b64decode(foto_limpa)
             fotos_dir = os.path.join(app.root_path, "static", "ponto_fotos")
             os.makedirs(fotos_dir, exist_ok=True)
             filename = f"ponto_{funcionario.id}_{agora_br.strftime('%Y%m%d%H%M%S')}.jpg"
@@ -5645,23 +5984,50 @@ def registrar_ponto_facial():
     try:
         novo_registro = RegistroPonto(
             funcionario_id=funcionario.id,
-            data_hora=agora_br,
+            data_hora=data_hora_registro,
             tipo=tipo_atual,
             latitude=float(lat) if lat else None,
             longitude=float(lng) if lng else None,
+            precisao=precisao_val,
             foto_path=foto_path_rel,
+            origem_validacao=origem_final,
+            status_validacao=status_final,
+            confianca_facial=confianca_val,
+            hora_inicio_tentativa=hora_inicio_validada or data_hora_registro,
+            hora_confirmacao=agora_br,
         )
         db.session.add(novo_registro)
         db.session.commit()
 
-        registrar_log(f"PONTO {tipo_atual.upper()}", f"{funcionario.nome} em {local_de_trabalho_correto.nome}")
-        flash(f"Ponto de {tipo_atual.upper()} registrado com sucesso!", "success")
+        obs_log = f"{funcionario.nome} em {local_de_trabalho_correto.nome} [{origem_final}]"
+        if atraso_protegido_seg > 0:
+            obs_log += f" (horário preservado -{atraso_protegido_seg}s)"
+        registrar_log(f"PONTO {tipo_atual.upper()}", obs_log)
+
+        msg_sucesso = f"Ponto de {tipo_atual.upper()} registrado com sucesso!"
+        if status_final == "PENDENTE_RH":
+            msg_sucesso = f"Ponto de {tipo_atual.upper()} garantido! Foto enviada para conferência rápida do RH."
+
+        return responder(
+            True,
+            msg_sucesso,
+            200,
+            {
+                "tipo": tipo_atual,
+                "servidor_nome": funcionario.nome,
+                "servidor_id": str(funcionario.id),
+                "hora_registro": data_hora_registro.strftime("%H:%M"),
+                "hora_completa": data_hora_registro.strftime("%H:%M:%S"),
+                "hora_confirmacao": agora_br.strftime("%H:%M:%S"),
+                "origem_validacao": origem_final,
+                "status_validacao": status_final,
+                "atraso_protegido_seg": atraso_protegido_seg,
+            },
+        )
     except Exception as e:
         db.session.rollback()
-        flash("Erro ao gravar no banco de dados.", "error")
-        print(f"Erro: {e}")
-
-    return redirect(url_for("ponto_portal", local_id=local_batida_id))
+        print(f"Erro ao gravar ponto: {e}")
+        return responder(False, "Erro ao gravar no banco de dados. Tente novamente.", 500)
 
 
 @app.route("/admin/ponto/escola/<int:local_id>")
@@ -5819,70 +6185,161 @@ def salvar_biometria():
     dados = request.json or {}
     funcionario_id = dados.get("id")
     foto_base64 = dados.get("foto")
+    descriptor_raw = dados.get("descriptor")
+    modo = (dados.get("modo") or "substituir").strip().lower()
 
     funcionario = db.session.get(Funcionario, funcionario_id)
-    if funcionario:
-        if not security.can_access_record(current_user, funcionario):
-            registrar_violacao_acesso(f"Biometria funcionario_id={funcionario_id}")
-            return {"error": "Não autorizado"}, 403
+    if not funcionario:
+        return {"error": "Funcionário não encontrado"}, 404
+
+    if not security.can_access_record(current_user, funcionario):
+        registrar_violacao_acesso(f"Biometria funcionario_id={funcionario_id}")
+        return {"error": "Não autorizado"}, 403
+
+    if foto_base64 and modo != "adicionar":
         funcionario.foto_biometria = foto_base64
+    elif foto_base64 and not funcionario.foto_biometria:
+        funcionario.foto_biometria = foto_base64
+
+    desc_norm = _normalizar_um_descriptor(descriptor_raw)
+    lista_final = _parse_face_descriptors(funcionario.face_descriptor)
+
+    if desc_norm:
+        if modo == "adicionar":
+            lista_final.append(desc_norm)
+            if len(lista_final) > 3:
+                lista_final = lista_final[-3:]
+        else:
+            lista_final = [desc_norm]
+        funcionario.face_descriptor = json.dumps(lista_final, separators=(",", ":"))
+        funcionario.face_descriptor_atualizado_em = _agora_brasilia()
+    elif modo == "substituir" and foto_base64:
+        # Se a foto mudou mas o navegador não conseguiu extrair o descritor, limpa o antigo para reprocessar
+        funcionario.face_descriptor = None
+        funcionario.face_descriptor_atualizado_em = None
+        lista_final = []
+
+    db.session.commit()
+    registrar_log(
+        "MAPEAMENTO_FACIAL",
+        f"{funcionario.nome} ({len(lista_final)} descritor(es) biométrico(s))",
+        secretaria_id=funcionario.secretaria_id,
+    )
+    return {
+        "status": "sucesso",
+        "qtd_descritores": len(lista_final),
+        "possui_descritor": len(lista_final) > 0,
+    }
+
+
+@app.route("/admin/salvar_descritor_lote", methods=["POST"])
+@login_required
+@security.require_permission("manage_biometria", api=True)
+def salvar_descritor_lote():
+    """Salva descritores faciais gerados em lote na tela de Mapeamento Biométrico."""
+    dados = request.get_json(silent=True) or {}
+    itens = dados.get("itens")
+    if itens is None and dados.get("id"):
+        itens = [{"id": dados.get("id"), "descriptor": dados.get("descriptor")}]
+    if not isinstance(itens, list):
+        return jsonify({"ok": False, "error": "Formato inválido"}), 400
+
+    forcar = bool(dados.get("forcar", False))
+    salvos = 0
+    agora = _agora_brasilia()
+    for item in itens:
+        fid = item.get("id")
+        desc = _normalizar_um_descriptor(item.get("descriptor"))
+        if not fid or not desc:
+            continue
+        try:
+            func_obj = db.session.get(Funcionario, int(fid))
+        except (TypeError, ValueError):
+            continue
+        if not func_obj or not security.can_access_record(current_user, func_obj):
+            continue
+        existentes = _parse_face_descriptors(func_obj.face_descriptor)
+        if forcar or not existentes:
+            func_obj.face_descriptor = json.dumps([desc], separators=(",", ":"))
+            func_obj.face_descriptor_atualizado_em = agora
+            salvos += 1
+
+    if salvos > 0:
         db.session.commit()
-        registrar_log("MAPEAMENTO_FACIAL", funcionario.nome, secretaria_id=funcionario.secretaria_id)
-        return {"status": "sucesso"}
-    return {"error": "Funcionário não encontrado"}, 404
+        registrar_log("OTIMIZACAO_BIOMETRIA_LOTE", f"{salvos} descritores pré-calculados salvos")
+    return jsonify({"ok": True, "salvos": salvos})
 
 
 @app.route("/ponto-facial")
 def ponto_portal():
-    """Página principal do portal de ponto facial/coletivo."""
-    # 1. Captura o ID do local vindo da URL (ex: /ponto-facial?local_id=5)
-    local_id = request.args.get('local_id')
-    
-    # 2. Busca todos os locais para alimentar o seletor manual (caso o admin queira mudar)
+    """Página principal do portal de ponto facial/coletivo (otimizada com descritores pré-calculados)."""
+    local_id = request.args.get("local_id")
     locais = LocalTrabalho.query.order_by(LocalTrabalho.nome).all()
-    
-    # 3. Lógica de filtragem de servidores (inclui professores com vínculo multi-escola nesta unidade)
+    local_atual = None
+
+    base_q = Funcionario.query.filter((Funcionario.ativo == True) | (Funcionario.ativo.is_(None)))
     if local_id:
         try:
             local_id_int = int(local_id)
         except Exception:
             local_id_int = None
         if local_id_int:
-            prof_ids_extra = [
-                r[0]
-                for r in db.session.query(ProfessorLotacaoPedagogica.funcionario_id)
-                .filter_by(local_trabalho_id=local_id_int, ativo=True)
-                .distinct()
-                .all()
-            ]
-            servidores = (
-                Funcionario.query.filter(
-                    (Funcionario.local_trabalho_id == local_id_int) | (Funcionario.id.in_(prof_ids_extra))
+            local_atual = db.session.get(LocalTrabalho, local_id_int)
+            if local_atual:
+                prof_ids_extra = [
+                    r[0]
+                    for r in db.session.query(ProfessorLotacaoPedagogica.funcionario_id)
+                    .filter_by(local_trabalho_id=local_id_int, ativo=True)
+                    .distinct()
+                    .all()
+                ]
+                servidores = (
+                    base_q.filter(
+                        (Funcionario.local_trabalho_id == local_id_int) | (Funcionario.id.in_(prof_ids_extra))
+                    )
+                    .order_by(Funcionario.nome)
+                    .all()
                 )
-                .order_by(Funcionario.nome)
-                .all()
-            )
+            else:
+                flash("Unidade de trabalho não encontrada ou QR Code inválido.", "error")
+                local_id = None
+                servidores = base_q.order_by(Funcionario.nome).all()
         else:
-            servidores = Funcionario.query.filter_by(local_trabalho_id=local_id).order_by(Funcionario.nome).all()
-        
-        # Opcional: Verificar se o local_id existe para evitar erros de banco
-        local_atual = db.session.get(LocalTrabalho, local_id)
-        if not local_atual:
-            flash("Unidade de trabalho não encontrada ou QR Code inválido.", "error")
-            # Se o local for inválido, limpa o local_id para não quebrar o formulário
-            local_id = None 
-            servidores = Funcionario.query.order_by(Funcionario.nome).all()
+            local_id = None
+            servidores = base_q.order_by(Funcionario.nome).all()
     else:
-        # Se não houver QR Code, carrega todos os servidores (comportamento padrão)
-        servidores = Funcionario.query.order_by(Funcionario.nome).all()
+        servidores = base_q.order_by(Funcionario.nome).all()
 
-    # 4. Retorna o template com os dados necessários
-    # local_id_selecionado será usado no formulário hidden no HTML para a trava de segurança
+    # Monta payload ultraleve (apenas descritores numéricos de 128 floats — SEM fotos Base64 pesadas!)
+    servidores_payload = []
+    total_com_descritor = 0
+    total_pendentes_extracao = 0
+
+    for s in servidores:
+        descs = _parse_face_descriptors(s.face_descriptor)
+        cpf_dig = "".join(filter(str.isdigit, s.cpf or ""))
+        tem_foto = bool(_obter_foto_referencia_servidor(s))
+        precisa_extrair = bool(not descs and tem_foto)
+        if descs:
+            total_com_descritor += 1
+        elif precisa_extrair:
+            total_pendentes_extracao += 1
+        servidores_payload.append({
+            "id": str(s.id),
+            "nome": s.nome,
+            "cpf_ult4": cpf_dig[-4:] if len(cpf_dig) >= 4 else "",
+            "descriptors": descs,
+            "precisa_extrair": precisa_extrair,
+        })
+
     return render_template(
-        "ponto_portal.html", 
-        servidores=servidores, 
-        locais=locais, 
-        local_id_selecionado=local_id
+        "ponto_portal.html",
+        servidores_payload=servidores_payload,
+        total_com_descritor=total_com_descritor,
+        total_pendentes_extracao=total_pendentes_extracao,
+        locais=locais,
+        local_id_selecionado=local_id,
+        local_atual_nome=local_atual.nome if local_atual else "Todas as Unidades",
     )
 
 @app.route("/reimprimir_rescisao/<int:id>")
